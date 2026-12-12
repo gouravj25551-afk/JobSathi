@@ -19,7 +19,7 @@ export default async function ApplicationPage({
   const { data: application } = await supabase
     .from("applications")
     .select(
-      "id, job_id, tailored_resume, cover_letter, screening_answers, truth_check"
+      "id, job_id, tailored_resume, cover_letter, screening_answers, truth_check, status"
     )
     .eq("id", id)
     .eq("user_id", claims.userId)
@@ -39,9 +39,14 @@ export default async function ApplicationPage({
         <Link href="/" className="text-lg font-semibold tracking-tight">
           Job<span className="text-primary">Sathi</span>
         </Link>
-        <Link href={`/jobs/${application.job_id}`} className="text-sm hover:underline">
-          Back to job
-        </Link>
+        <nav className="flex items-center gap-4 text-sm">
+          <Link href="/applications" className="hover:underline">
+            Tracker
+          </Link>
+          <Link href={`/jobs/${application.job_id}`} className="hover:underline">
+            Back to job
+          </Link>
+        </nav>
       </header>
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-8 sm:px-10">
@@ -58,6 +63,7 @@ export default async function ApplicationPage({
           initialCoverLetter={application.cover_letter}
           initialScreeningAnswers={application.screening_answers}
           truthCheck={application.truth_check ?? EMPTY_TRUTH_CHECK}
+          initialStatus={application.status}
         />
       </main>
     </div>

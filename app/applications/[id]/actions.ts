@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
 import { StructuredResumeSchema, type StructuredResume } from "@/lib/resume/schema";
 import { ScreeningAnswersSchema, type ScreeningAnswers } from "@/lib/application/schema";
+import { updateApplicationStatusAction, type ActionResult } from "../actions";
 
 export type SaveApplicationState = { error?: string; success?: boolean };
 
@@ -42,4 +43,10 @@ export async function saveApplicationAction(
 
   revalidatePath(`/applications/${applicationId}`);
   return { success: true };
+}
+
+export async function markAsAppliedAction(applicationId: string): Promise<ActionResult> {
+  const result = await updateApplicationStatusAction(applicationId, "applied");
+  if (result.success) revalidatePath(`/applications/${applicationId}`);
+  return result;
 }

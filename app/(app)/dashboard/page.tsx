@@ -78,12 +78,14 @@ export default async function DashboardPage() {
             </CardHeader>
           </Card>
         </Link>
-        <Card>
-          <CardHeader>
-            <CardTitle>Tracker</CardTitle>
-            <CardDescription>Coming soon</CardDescription>
-          </CardHeader>
-        </Card>
+        <Link href="/applications">
+          <Card className="transition-colors hover:bg-accent/40">
+            <CardHeader>
+              <CardTitle>Tracker</CardTitle>
+              <CardDescription>Track your applications end to end</CardDescription>
+            </CardHeader>
+          </Card>
+        </Link>
       </div>
 
       {!hasResume && (

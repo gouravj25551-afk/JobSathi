@@ -245,3 +245,29 @@ regular Supabase setup.
   back myself to check the layout doesn't overflow/clip (see
   `lib/resume/render-pdf.test.ts` for the automated version of this check)
   — this part was fully testable without needing live Supabase or Gemini.
+
+---
+
+## Phase 6: Application tracker
+
+### Nothing needed
+
+No new migration or keys — `applications.status`/`notes`/`applied_at`
+were already added in the Phase 5 migration (`0004_applications.sql`),
+specifically so this phase wouldn't need its own.
+
+### Decisions I made for you
+
+- Drag-and-drop uses the browser's native HTML5 drag-and-drop API
+  (`draggable`, `onDragStart`/`onDragOver`/`onDrop`) rather than a
+  drag-and-drop library — no extra dependency, and it's a well-understood
+  standard API for a learning project. One trade-off: it's mouse/trackpad
+  only, not touch-friendly on mobile. If you want touch support later,
+  that's the point where a library (e.g. `@dnd-kit/core`) would earn its
+  keep.
+- Notes are edited inline on each board card (save on blur), not on the
+  `/applications/[id]` editor page — felt like the more natural place to
+  jot something down while scanning the board.
+- "Interview rate" = (interview + offer) ÷ (applications with an
+  `applied_at` date) — shows "—" until you've marked at least one
+  application as applied, rather than a misleading 0%.

@@ -289,3 +289,46 @@ part going forward.
 6. Go back to the job's detail page — the button should now say "View your
    prepared application" instead of "Prepare Application" (one application
    per job per user).
+
+## Phase 6: Application tracker
+
+### What was built
+
+- `/applications`: board with Saved / Preparing / Applied / Interview /
+  Offer / Rejected columns, drag-and-drop between them (native HTML5
+  drag-and-drop, no extra library), per-application notes (save on blur),
+  and two stats up top — applied this week, interview rate.
+- `app/applications/actions.ts`: `updateApplicationStatusAction` (stamps
+  `applied_at` the first time a card reaches "applied", never overwrites it
+  afterwards) and `updateApplicationNotesAction`.
+- A **Mark as applied** button on the `/applications/[id]` editor page
+  itself (reuses the same status-update action), so you don't have to go
+  find the card on the board just to flip one status.
+- `/applications` is now in `proxy.ts`'s protected routes (redirects to
+  `/login` if signed out), matching `/dashboard`/`/profile`/`/resume`.
+- Dashboard's "Tracker" card now links here instead of "Coming soon".
+
+### What's mocked / not yet tested for real
+
+- Same as every phase so far: no live Supabase project to drag real cards
+  around in. The status/notes update logic is reviewed and type-checked;
+  the optimistic-update-with-revert-on-error behavior in `board.tsx`
+  wasn't exercised against a real failure.
+
+### How to test it yourself
+
+1. Open `/applications` (or click "Tracker" from the dashboard). Any
+   applications you've prepared should appear as cards under "Preparing".
+2. Drag a card from "Preparing" to "Applied" — it should move immediately,
+   and the "Applied this week" stat should go up by one.
+3. Type a note into a card and click elsewhere (blur) — reload the page
+   and confirm the note stuck.
+4. Drag that same card to "Interview" — "Interview rate" should update
+   (it's interview+offer divided by everything that's ever been marked
+   applied).
+5. Open that application's editor page (click its title) — it should say
+   "Marked as applied" instead of showing the button again, since it's
+   already past that stage.
+6. Prepare a fresh application you haven't touched yet, open its editor,
+   click **Mark as applied** there instead of on the board — confirm it
+   shows up under "Applied" back on `/applications`.

@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
-import { saveApplicationAction } from "./actions";
+import { saveApplicationAction, markAsAppliedAction } from "./actions";
 import { isTextFlagged } from "@/lib/application/highlight";
 import type { StructuredResume } from "@/lib/resume/schema";
 import type { ScreeningAnswers, TruthCheckResult } from "@/lib/application/schema";
+import type { ApplicationStatus } from "@/lib/application/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,17 +29,21 @@ export function ApplicationForm({
   initialCoverLetter,
   initialScreeningAnswers,
   truthCheck,
+  initialStatus,
 }: {
   applicationId: string;
   initialResume: StructuredResume;
   initialCoverLetter: string;
   initialScreeningAnswers: ScreeningAnswers;
   truthCheck: TruthCheckResult;
+  initialStatus: ApplicationStatus;
 }) {
   const [resume, setResume] = useState(initialResume);
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   const [screeningAnswers, setScreeningAnswers] = useState(initialScreeningAnswers);
+  const [status, setStatus] = useState(initialStatus);
   const [isPending, startTransition] = useTransition();
+  const [isMarkingApplied, startMarkingApplied] = useTransition();
   const [result, setResult] = useState<{ error?: string; success?: boolean }>({});
 
   function handleSave() {
@@ -48,6 +54,13 @@ export function ApplicationForm({
         screeningAnswers,
       });
       setResult(res);
+    });
+  }
+
+  function handleMarkAsApplied() {
+    startMarkingApplied(async () => {
+      const res = await markAsAppliedAction(applicationId);
+      if (res.success) setStatus("applied");
     });
   }
 
@@ -221,7 +234,7 @@ export function ApplicationForm({
         </Alert>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handleSave} disabled={isPending}>
           {isPending ? "Saving…" : "Save changes"}
         </Button>
@@ -232,6 +245,23 @@ export function ApplicationForm({
         >
           Download tailored resume (PDF)
         </Button>
+        {status === "applied" ? (
+          <span className="text-sm text-muted-foreground">
+            Marked as applied — track it on your{" "}
+            <Link href="/applications" className="underline">
+              board
+            </Link>
+            .
+          </span>
+        ) : (
+          <Button
+            variant="outline"
+            onClick={handleMarkAsApplied}
+            disabled={isMarkingApplied}
+          >
+            {isMarkingApplied ? "Marking…" : "Mark as applied"}
+          </Button>
+        )}
       </div>
     </div>
   );
