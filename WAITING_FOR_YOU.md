@@ -210,3 +210,38 @@ Phase 2.
   Supabase to populate real data against), but the scoring logic itself
   — including the mock heuristic's keyword matching — is covered by
   `lib/ai.test.ts`.
+
+---
+
+## Phase 5: Prepare application
+
+### 1. Run the new migration
+
+Supabase dashboard → **SQL Editor** → paste
+`supabase/migrations/0004_applications.sql` → **Run**. Adds the
+`applications` table — one row per (user, job), holding the tailored
+resume, cover letter, screening answers, and truth-check results. It
+already includes the `status`/`notes`/`applied_at` columns Phase 6's
+tracker board will need, so there's no extra migration coming for that.
+
+### Nothing else needed
+
+Reuses the Phase 2 Gemini key (mock mode still works without it) and the
+regular Supabase setup.
+
+### Decisions I made for you
+
+- The tailored-resume editor only lets you edit **project and experience
+  bullets** (where "rewrite using the job's keywords" actually applies) —
+  education, skills, achievements, and certifications are carried through
+  unedited from your source resume and shown as-is on the downloaded PDF.
+  If you want to tweak those per-application too, edit your source resume
+  on `/resume` instead, or ask me to extend the editor later.
+- The truth check flags whole bullets/answers as "possibly unsupported"
+  (highlighted yellow) rather than highlighting individual words inside a
+  paragraph — more reliable for an LLM to get right, and good enough to
+  catch what matters: a fabricated claim sitting in its own bullet point.
+- I generated a real tailored-resume PDF from the mock data and read it
+  back myself to check the layout doesn't overflow/clip (see
+  `lib/resume/render-pdf.test.ts` for the automated version of this check)
+  — this part was fully testable without needing live Supabase or Gemini.

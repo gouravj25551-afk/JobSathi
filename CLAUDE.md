@@ -134,6 +134,14 @@ After finishing a phase:
   (`api.ashbyhq.com/posting-api/job-board/{slug}`). Company board tokens
   aren't guessable from memory alone — verify any new one actually returns
   jobs before adding it to `lib/ats/companies.ts`.
+- **Passing extra args to a Server Action from a form** (e.g. a job id the
+  button already knows): bind them with `action.bind(null, jobId)` and use
+  the bound function with `useActionState` — the form still works as
+  `(prevState, formData)` under the hood even though the declared function
+  signature is `(jobId, prevState)`. ESLint's `no-unused-vars` will warn on
+  an unused last parameter named `_prev` in this shape (harmless — it's a
+  warning, not an error, since the preceding bound arg makes positional
+  "last unused arg" detection fire).
 - **The "intern"/"internet" substring bug recurred** in `lib/ai.ts`'s mock
   match scorer (same mistake, different file: `jobText.includes("react")`
   matched inside "reaction"). Fixed with a boundary check that treats

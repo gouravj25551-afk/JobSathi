@@ -221,3 +221,71 @@ recurring bug class to watch for.
 5. Log out (or browse from a private window) and open `/jobs` again — no
    scores should appear, and the jobs stay sorted by posting date, since
    match scoring is per signed-in user's resume.
+
+## Phase 5: Prepare application
+
+### What was built
+
+- `lib/application/schema.ts`: zod schemas for generated application
+  content (tailored resume + cover letter + screening answers) and the
+  truth-check result (flagged phrases, grouped by which section they came
+  from).
+- `lib/ai.ts`: `prepareApplication(resume, job)` — reorders projects by
+  relevance to the job's keywords and rewrites/emphasizes bullets (real
+  Gemini call, or a mock that does simple relevance-based reordering and
+  deliberately injects one fabricated bullet so the truth check has
+  something real to catch); `runTruthCheck(content, sourceResume)` —
+  compares generated content against the source resume and flags anything
+  unsupported.
+- `supabase/migrations/0004_applications.sql`: `applications` table (one
+  per user+job), normal per-user RLS.
+- `/jobs/[id]`: job detail page with the **Prepare Application** button.
+- `/applications/[id]`: the editable application — tailored resume bullets,
+  cover letter, and screening answers, with anything the truth check
+  flagged highlighted yellow; a **Download tailored resume (PDF)** button.
+- `lib/resume/render-pdf.ts`: renders a clean, single-column, ATS-friendly
+  PDF (no tables/columns/graphics) from a structured resume — served by
+  `app/api/applications/[id]/pdf/route.ts`.
+- Vitest: `lib/application/highlight.test.ts` (the yellow-highlight
+  matching logic), extended `lib/ai.test.ts` (prepare + truth check,
+  including proving the fabricated bullet actually gets flagged and real
+  bullets don't), `lib/resume/render-pdf.test.ts` (PDF generation doesn't
+  throw and produces a valid file).
+
+### How I checked the PDF actually looks right
+
+I generated a real PDF from realistic sample data (the same fictional
+"Ananya Sharma" resume from Phase 2) and read it back myself — checked the
+header, section order, word-wrapping on a long bullet, and that nothing
+overflowed the page. This isn't something `npm test` can fully verify (it
+only checks the file is valid and doesn't throw), so I did it by hand once;
+`lib/resume/render-pdf.test.ts` covers the "doesn't crash on edge cases"
+part going forward.
+
+### What's mocked / not yet tested for real
+
+- Same Supabase/Gemini limitations as prior phases — the AI generation and
+  truth check run in mock mode and are unit tested; the actual database
+  round-trip (saving/loading an application) isn't tested against a real
+  project.
+
+### How to test it yourself
+
+1. Open any job on `/jobs`, click through to its detail page, click
+   **Prepare Application**.
+2. You should land on `/applications/<id>` with a tailored resume section,
+   a cover letter, and four screening-answer fields.
+3. Look for one yellow-highlighted bullet in the tailored resume (labeled
+   "(mock-fabricated, for truth check demo) ...") with a note underneath —
+   that's the truth check catching a deliberately-fake claim the mock AI
+   added, proving the flagging mechanism works.
+4. Edit or delete that flagged bullet, tweak the cover letter, fill in the
+   screening answers (notice period, salary, relocation — these come back
+   as "[Add your ...]" placeholders since the AI can't know your real
+   circumstances), and click **Save changes**.
+5. Click **Download tailored resume (PDF)** — you should get a clean,
+   single-column PDF with your (tailored) projects/experience, matching
+   what's in the editor.
+6. Go back to the job's detail page — the button should now say "View your
+   prepared application" instead of "Prepare Application" (one application
+   per job per user).

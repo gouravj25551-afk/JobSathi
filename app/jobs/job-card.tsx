@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +39,11 @@ export function JobCard({ job }: { job: JobRow }) {
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <CardTitle className="text-base">{job.title}</CardTitle>
+            <CardTitle className="text-base">
+              <Link href={`/jobs/${job.id}`} className="hover:underline">
+                {job.title}
+              </Link>
+            </CardTitle>
             <CardDescription>
               {job.company_name} · {job.location || "Location not listed"}
             </CardDescription>
@@ -49,7 +54,7 @@ export function JobCard({ job }: { job: JobRow }) {
             nativeButton={false}
             render={<a href={job.url} target="_blank" rel="noopener noreferrer" />}
           >
-            View <ExternalLink />
+            Original posting <ExternalLink />
           </Button>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">

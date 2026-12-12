@@ -5,6 +5,12 @@ import {
   type StructuredResume,
 } from "@/lib/resume/schema";
 import { MatchResultSchema, type MatchResult } from "@/lib/match/schema";
+import {
+  ApplicationContentSchema,
+  TruthCheckResultSchema,
+  type ApplicationContent,
+  type TruthCheckResult,
+} from "@/lib/application/schema";
 
 const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 
@@ -228,5 +234,133 @@ export async function scoreJobMatch(
     systemInstruction: MATCH_SCORE_SYSTEM_INSTRUCTION,
     prompt: `Candidate resume (JSON):\n${JSON.stringify(resume)}\n\nJob:\nTitle: ${job.title}\nCompany: ${job.companyName}\nDescription: ${job.descriptionText}`,
     schema: MatchResultSchema,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Prepare application: tailored resume + cover letter + screening answers,
+// then a truth check (Phase 5)
+// ---------------------------------------------------------------------------
+
+const PREPARE_APPLICATION_SYSTEM_INSTRUCTION = `You help an Indian fresher/intern prepare a job application, for an app called JobSathi.
+
+Hard rule: NEVER invent skills, experience, companies, degrees, or achievements that aren't in the candidate's resume JSON. You may REORDER and REWORD the resume's existing bullets to emphasize what the job description asks for, and pick which of the candidate's real projects/experience to lead with — but every bullet must still describe something the candidate actually did, per their resume.
+
+The cover letter must be under 200 words, specific to the company and role, and reference only real skills/projects from the resume.
+
+For screeningAnswers: "whyThisCompany" should be a genuine, specific answer referencing the job/company and the candidate's real matching skills. For "noticePeriod", "expectedSalary", and "relocation" — these are facts about the candidate's personal circumstances that aren't in a resume, so return a clearly-marked placeholder in square brackets for the user to fill in themselves (e.g. "[Add your notice period]"), not a guess.
+
+Respond with JSON matching exactly this shape:
+{
+  "tailoredResume": { "education": [...], "skills": {...}, "projects": [...], "experience": [...], "achievements": [...], "certifications": [...] } (same shape as the input resume),
+  "coverLetter": string,
+  "screeningAnswers": { "whyThisCompany": string, "noticePeriod": string, "expectedSalary": string, "relocation": string }
+}`;
+
+const MOCK_FABRICATED_BULLET =
+  "(mock-fabricated, for truth check demo) Led a team of 10 engineers to deliver this project.";
+
+function mockPrepareApplication(
+  resume: StructuredResume,
+  job: JobForMatching
+): ApplicationContent {
+  const resumeSkillsLower = new Set(
+    flattenResumeSkills(resume).map((skill) => skill.toLowerCase())
+  );
+  const jobText = `${job.title} ${job.descriptionText}`.toLowerCase();
+  const matchingSkills = KNOWN_SKILLS.filter(
+    (skill) => containsSkillKeyword(jobText, skill) && resumeSkillsLower.has(skill)
+  );
+
+  // Put projects whose tech overlaps the job first — a simple stand-in for
+  // "reorder to emphasize what this job wants".
+  const projectOverlap = (tech: string[]) =>
+    tech.filter((t) => matchingSkills.includes(t.toLowerCase())).length;
+  const reorderedProjects = [...resume.projects].sort(
+    (a, b) => projectOverlap(b.tech) - projectOverlap(a.tech)
+  );
+
+  const tailoredResume: StructuredResume = {
+    ...resume,
+    projects: reorderedProjects.map((project, index) =>
+      index === 0
+        ? { ...project, bullets: [...project.bullets, MOCK_FABRICATED_BULLET] }
+        : project
+    ),
+  };
+
+  const skillMention = matchingSkills.slice(0, 2).join(" and ") || "relevant technologies";
+
+  const coverLetter = `Dear ${job.companyName} Hiring Team,
+
+I'm excited to apply for the ${job.title} role. Based on the posting, my experience with ${skillMention} lines up well with what you're looking for, and I'd welcome the chance to contribute to your team.
+
+(This is mock-generated text — set GEMINI_API_KEY in .env.local for a real, tailored cover letter.)
+
+Thank you for your consideration.`;
+
+  return {
+    tailoredResume,
+    coverLetter,
+    screeningAnswers: {
+      whyThisCompany: `I'm interested in ${job.companyName} because the ${job.title} role lines up with my experience in ${skillMention}.`,
+      noticePeriod: "[Add your notice period, e.g. Immediate / 30 days]",
+      expectedSalary: "[Add your expected salary]",
+      relocation: "[Add your relocation preference, e.g. Yes / No / Open to discussion]",
+    },
+  };
+}
+
+export async function prepareApplication(
+  resume: StructuredResume,
+  job: JobForMatching
+): Promise<ApplicationContent> {
+  if (isAiMocked) {
+    return mockPrepareApplication(resume, job);
+  }
+
+  return generateStructuredJSON({
+    systemInstruction: PREPARE_APPLICATION_SYSTEM_INSTRUCTION,
+    prompt: `Candidate resume (JSON, source of truth):\n${JSON.stringify(resume)}\n\nJob:\nTitle: ${job.title}\nCompany: ${job.companyName}\nDescription: ${job.descriptionText}`,
+    schema: ApplicationContentSchema,
+  });
+}
+
+const TRUTH_CHECK_SYSTEM_INSTRUCTION = `You fact-check AI-generated job application content against a candidate's real resume, for an Indian fresher/intern job-search app.
+
+You'll be given the candidate's source-of-truth resume (JSON) and generated content (a tailored resume, cover letter, and screening answers). Find any claim in the generated content that is NOT supported by the source resume — invented skills, exaggerated responsibilities, made-up numbers, companies, or achievements that don't appear in the source. Quote the flagged text EXACTLY as it appears in the generated content (so it can be found with a substring match), not a paraphrase.
+
+Respond with JSON matching exactly this shape:
+{
+  "flaggedResumeBullets": string[] (exact bullet text, or the unsupported portion of it),
+  "flaggedCoverLetterPhrases": string[],
+  "flaggedScreeningPhrases": string[]
+}
+Return empty arrays if nothing is unsupported.`;
+
+function mockTruthCheck(content: ApplicationContent): TruthCheckResult {
+  const hasFabricatedBullet = content.tailoredResume.projects.some((project) =>
+    project.bullets.includes(MOCK_FABRICATED_BULLET)
+  );
+
+  return {
+    flaggedResumeBullets: hasFabricatedBullet ? [MOCK_FABRICATED_BULLET] : [],
+    flaggedCoverLetterPhrases: [],
+    flaggedScreeningPhrases: [],
+  };
+}
+
+export async function runTruthCheck(
+  content: ApplicationContent,
+  sourceResume: StructuredResume
+): Promise<TruthCheckResult> {
+  if (isAiMocked) {
+    return mockTruthCheck(content);
+  }
+
+  return generateStructuredJSON({
+    systemInstruction: TRUTH_CHECK_SYSTEM_INSTRUCTION,
+    prompt: `Source resume (ground truth, JSON):\n${JSON.stringify(sourceResume)}\n\nGenerated content (JSON):\n${JSON.stringify(content)}`,
+    schema: TruthCheckResultSchema,
   });
 }
