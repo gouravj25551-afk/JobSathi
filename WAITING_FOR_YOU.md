@@ -1,0 +1,115 @@
+# Waiting for you
+
+Things only you can do, organized by phase. Nothing here blocks the build —
+I keep working and use mock/local fallbacks where needed (see "Decisions I
+made for you" at the bottom of each phase).
+
+---
+
+## Phase 2: Login and resume
+
+### 1. Create your Supabase project
+
+1. Go to https://supabase.com/dashboard and sign in (GitHub login is easiest).
+2. Click **New project**. Pick any name (e.g. `jobsathi`), a strong database
+   password (save it somewhere — you won't need it day-to-day, but you'll
+   want it if you ever connect a DB tool directly), and the region closest to
+   India (e.g. `ap-south-1` / Mumbai if offered, else Singapore).
+3. Wait ~2 minutes for the project to finish provisioning.
+
+### 2. Get your API URL and anon key
+
+1. In your project, go to **Project Settings** (gear icon, bottom left) →
+   **Data API** (or **API** on older dashboards).
+2. Copy the **Project URL** — looks like `https://xxxxxxxx.supabase.co`.
+3. Go to **Project Settings → API Keys**. Copy the **anon / public** key
+   (a long string starting with `eyJ...`). Do NOT use the `service_role` key
+   anywhere in this app's client or server code we ship — that key can
+   bypass Row Level Security and must never leave the Supabase dashboard.
+4. Open `.env.local` in the project root (create it by copying `.env.example`
+   if it doesn't exist yet) and fill in:
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=<your Project URL>
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=<your anon key>
+   ```
+
+### 3. Turn on email auth + set redirect URLs
+
+1. Go to **Authentication → Sign In / Providers** and make sure **Email** is
+   enabled (it is by default).
+2. Go to **Authentication → URL Configuration**:
+   - **Site URL**: `http://localhost:3000`
+   - **Redirect URLs**: add `http://localhost:3000/**` (the `**` wildcard
+     covers all our callback routes while developing).
+3. Go to **Authentication → Sign In / Providers → Email** and make sure
+   **Confirm email** is turned ON (it's on by default) — this is what makes
+   new users click a confirmation link before they can log in.
+4. (Optional but recommended once you're testing signup a lot): Supabase's
+   built-in email sender has a low rate limit (a few emails/hour) on new
+   projects. For real testing this is usually fine. If you hit the limit,
+   wait an hour, or add your own SMTP under **Project Settings → Auth → SMTP
+   Settings** later.
+
+### 3b. Point the confirmation/reset emails at our own route
+
+By default Supabase's emails link straight to Supabase's own domain, which
+doesn't play well with our server-side confirmation check. Point them at our
+`/auth/confirm` route instead:
+
+1. Go to **Authentication → Email Templates**.
+2. Open **Confirm signup**. Find the link (usually
+   `<a href="{{ .ConfirmationURL }}">Confirm your email</a>`) and replace
+   `{{ .ConfirmationURL }}` with:
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
+3. Open **Reset password**. Same change, but with `type=recovery`:
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+4. Save both templates.
+
+### 4. Run the database migration
+
+1. In the dashboard, go to **SQL Editor** → **New query**.
+2. Open `supabase/migrations/0001_init.sql` in this project, copy the whole
+   file, paste it into the SQL editor, and click **Run**.
+3. You should see "Success. No rows returned". This creates the `profiles`
+   and `resumes` tables, their Row Level Security policies, a trigger that
+   creates a `profiles` row automatically when someone signs up, and a
+   private `resumes` storage bucket.
+4. Check it worked: **Table Editor** (left sidebar) should now show
+   `profiles` and `resumes` tables. **Storage** (left sidebar) should show a
+   `resumes` bucket marked Private.
+
+### 5. Get a Gemini API key (used for resume structuring from Phase 2 onward)
+
+1. Go to https://aistudio.google.com/app/apikey (sign in with a Google
+   account).
+2. Click **Create API key**, pick "Create API key in new project" if asked.
+3. Copy the key and paste it into `.env.local`:
+   ```
+   GEMINI_API_KEY=<your key>
+   GEMINI_MODEL=gemini-2.5-flash-lite
+   ```
+   The free tier is enough for building and testing this app.
+
+### Decisions I made for you
+
+- **No Docker on this machine**, so I couldn't run `supabase start` (the
+  local Supabase stack) to test signup/login/storage against real Supabase
+  services. Instead I stood up a throwaway local Postgres (not Supabase —
+  just the database engine, via Homebrew) and hand-built minimal stand-ins
+  for the bits of Supabase our migration touches (`auth.users`, `auth.uid()`,
+  `storage.buckets`/`objects`), then applied `0001_init.sql` for real and ran
+  queries as two different fake users to confirm Row Level Security actually
+  isolates their data (one user's query never returns another's resume, an
+  insert pretending to be someone else is rejected, storage objects are
+  scoped per folder). This caught one real bug (storage RLS needs to be
+  explicitly enabled when testing outside real Supabase, since the Supabase
+  platform normally does that for you) which is now fixed. I still couldn't
+  test the actual auth flow (signup email, login, session cookies) since
+  that needs real Supabase Auth — please do one real signup + login test
+  yourself once your `.env.local` is filled in (steps are in `PROGRESS.md`).
+- **No `GEMINI_API_KEY` available either**, so `lib/ai.ts` has a mock mode:
+  if `GEMINI_API_KEY` is unset, it returns realistic fake structured-resume
+  JSON instead of calling Gemini, so the rest of the app (forms, storage,
+  UI) can be built and tested end-to-end without a real key. Once you add
+  the key, it automatically switches to calling the real Gemini API — no
+  code change needed.

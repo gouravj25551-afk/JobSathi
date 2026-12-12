@@ -73,3 +73,46 @@ After finishing a phase:
 - Never ask the user to paste API keys into chat. Tell them exactly where to
   get a key/account and which `.env.local` variable to paste it into.
 - If something fails, explain why in simple words before fixing it.
+- Write Vitest tests for non-trivial logic (zod schemas, parsers, scoring,
+  rate limiting) using mock data — see `npm test`.
+- When a real credential isn't available (no `.env.local` yet), keep building:
+  add a mock fallback (see `lib/ai.ts`'s `isAiMocked`) rather than blocking.
+  Anything that genuinely needs the user's action goes in
+  `WAITING_FOR_YOU.md`; what was built/tested/mocked goes in `PROGRESS.md`.
+
+## Learnings (things that would surprise you from training data)
+
+- **This project runs Next.js 16**, which renamed `middleware.ts`/
+  `middleware()` to **`proxy.ts`/`proxy()`** — the old name is deprecated.
+  Next 16 also added an experimental `cacheComponents` flag (on in
+  `next.config.ts`) that requires per-request reads (`cookies()`,
+  `headers()`, `searchParams`) to either sit behind `<Suspense>` or have
+  `export const instant = false` on the page/layout — otherwise `next build`
+  errors with "encountered runtime/uncached data during prerendering".
+- **shadcn/ui here uses Base UI, not Radix.** `components/ui/button.tsx`'s
+  `Button` takes a `render={<Link href="..." />}` prop instead of
+  `asChild` + child element. When `render` points at something that isn't a
+  real `<button>` (e.g. a `next/link`), also pass `nativeButton={false}` or
+  Base UI logs an accessibility warning in the console.
+- **Supabase auth**: prefer `supabase.auth.getClaims()` over `getSession()`/
+  `getUser()` — it verifies the JWT locally (fast, still safe) rather than
+  trusting an unverified cookie read or making a network round trip. See
+  `lib/supabase/server.ts`'s `getAuthClaims()`.
+- **Email confirmation / password reset** both route through
+  `app/auth/confirm/route.ts` (token_hash + type → `verifyOtp`), which
+  requires Supabase's email templates to link to
+  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=...` instead
+  of the default `{{ .ConfirmationURL }}` — see `WAITING_FOR_YOU.md`.
+- **RLS migrations can be validated without Docker/Supabase CLI**: spin up a
+  throwaway local Postgres (Homebrew `postgresql@16` works), stub just
+  `auth.users`/`auth.uid()` and `storage.buckets`/`storage.objects`/
+  `storage.foldername()`, apply the real migration file, then run queries as
+  a non-superuser `authenticated` role with `set request.jwt.claim.sub` to
+  prove row isolation. Catches real bugs (e.g. forgetting
+  `storage.objects` needs RLS *enabled*, not just policies — Supabase's
+  platform does this for you, so it's easy to forget when hand-writing SQL).
+- **`lib/ai.ts` mock mode**: every exported function checks `isAiMocked`
+  (true when `GEMINI_API_KEY` is unset) and returns realistic fake data
+  instead of calling Gemini, so the rest of the app is buildable/testable
+  without a key. Keep this pattern for new AI functions added in later
+  phases.
