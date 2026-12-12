@@ -134,3 +134,11 @@ After finishing a phase:
   (`api.ashbyhq.com/posting-api/job-board/{slug}`). Company board tokens
   aren't guessable from memory alone — verify any new one actually returns
   jobs before adding it to `lib/ats/companies.ts`.
+- **The "intern"/"internet" substring bug recurred** in `lib/ai.ts`'s mock
+  match scorer (same mistake, different file: `jobText.includes("react")`
+  matched inside "reaction"). Fixed with a boundary check that treats
+  anything non-alphanumeric as a boundary (`(?<![a-z0-9])word(?![a-z0-9])`)
+  rather than `\bword\b`, since `\b` doesn't work for keywords containing
+  punctuation like "c++" or "node.js". Any future free-text keyword
+  matching should use `containsSkillKeyword`-style boundary checks, not
+  plain `.includes()`.

@@ -163,3 +163,61 @@ rather than companies I merely "remembered" as using these ATSs.
    0 newly "upserted" rows changing meaningfully (same jobs get updated in
    place, not duplicated) unless jobs genuinely opened/closed since the
    first run.
+
+## Phase 4: AI match score
+
+### What was built
+
+- `lib/match/schema.ts`: zod schema for a match result (score 0-100,
+  matching/missing skills, one-line reason, should-apply yes/maybe/no).
+- `lib/ai.ts`: `scoreJobMatch(resume, job)` — real Gemini call when
+  `GEMINI_API_KEY` is set; otherwise a deterministic mock scorer that scans
+  the job text for ~40 common tech keywords and compares them against the
+  resume's skills/project tech, so the UI is fully testable without a key.
+- `supabase/migrations/0003_job_matches.sql`: `job_matches` table, keyed on
+  `(resume_id, job_id)` so a job is never re-scored for the same resume —
+  user-owned data (normal RLS, same pattern as `profiles`/`resumes`), not
+  shared like `jobs`.
+- `lib/match/score-batch.ts`: on `/jobs`, for a signed-in user with a
+  resume, looks up cached scores for the visible jobs and scores up to 5
+  uncached ones per page load (the "small batches, to save API cost" rule
+  from CLAUDE.md). Already-scored jobs sort to the top by score.
+- Job cards now show a score bar, a should-apply badge, matching/missing
+  skills, and a one-line reason when a match exists.
+- Vitest: extended `lib/ai.test.ts` with match-scoring tests, including a
+  real bug (below).
+
+### A real bug the tests caught (same class as Phase 3)
+
+The mock scorer's keyword check (`jobText.includes("react")`) matched
+"react" inside "reaction" — the exact same substring-matching mistake as
+Phase 3's fresher-detector bug, just in a different file. A test
+deliberately checking "Handle customer reactions..." caught it immediately.
+Fixed with a boundary check (treats any non-alphanumeric character as a
+boundary, so it also correctly handles keywords with punctuation like
+"c++" and "node.js", which plain `\bword\b` can't). Noted in CLAUDE.md as a
+recurring bug class to watch for.
+
+### What's mocked / not yet tested for real
+
+- Same as Phase 3: no live Supabase project, so the actual
+  insert/cache/sort behavior on `/jobs` is type-checked and reviewed but
+  not run against a real database. The scoring logic itself (mock
+  heuristic, schema validation) is unit tested.
+- Real Gemini scoring is untested (mock mode only) until `GEMINI_API_KEY`
+  is added.
+
+### How to test it yourself
+
+1. Make sure Phase 2-3 setup is done, plus the Phase 4 migration in
+   `WAITING_FOR_YOU.md`.
+2. Log in, make sure your resume is uploaded (`/resume`).
+3. Open `/jobs`. The first 5 jobs without a cached score should now show a
+   score bar, a "Should apply" / "Maybe apply" / "Lower priority" badge,
+   matching/missing skills, and a short reason.
+4. Reload the page a few times — more jobs should pick up scores each
+   time (5 more per load) until the visible list is fully scored; scored
+   jobs should float to the top, sorted by score descending.
+5. Log out (or browse from a private window) and open `/jobs` again — no
+   scores should appear, and the jobs stay sorted by posting date, since
+   match scoring is per signed-in user's resume.

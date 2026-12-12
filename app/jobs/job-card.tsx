@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { JobMatch } from "@/lib/match/score-batch";
 
 export type JobRow = {
   id: string;
@@ -12,6 +13,13 @@ export type JobRow = {
   is_fresher_friendly: boolean;
   url: string;
   posted_at: string | null;
+  match?: JobMatch | null;
+};
+
+const SHOULD_APPLY_LABEL: Record<JobMatch["shouldApply"], string> = {
+  yes: "Should apply",
+  maybe: "Maybe apply",
+  no: "Lower priority",
 };
 
 function timeAgo(iso: string | null) {
@@ -51,6 +59,38 @@ export function JobCard({ job }: { job: JobRow }) {
             Posted {timeAgo(job.posted_at)}
           </span>
         </div>
+
+        {job.match && (
+          <div className="mt-3 flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
+            <div className="flex items-center gap-2">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${job.match.score}%` }}
+                />
+              </div>
+              <span className="text-sm font-medium">{job.match.score}%</span>
+              <Badge
+                variant={job.match.shouldApply === "no" ? "outline" : "default"}
+              >
+                {SHOULD_APPLY_LABEL[job.match.shouldApply]}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">{job.match.reason}</p>
+            {job.match.matchingSkills.length > 0 && (
+              <p className="text-xs">
+                <span className="text-muted-foreground">You match: </span>
+                {job.match.matchingSkills.join(", ")}
+              </p>
+            )}
+            {job.match.missingSkills.length > 0 && (
+              <p className="text-xs">
+                <span className="text-muted-foreground">Missing: </span>
+                {job.match.missingSkills.join(", ")}
+              </p>
+            )}
+          </div>
+        )}
       </CardHeader>
     </Card>
   );

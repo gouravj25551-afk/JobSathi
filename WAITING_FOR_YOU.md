@@ -178,3 +178,35 @@ curl -X POST http://localhost:3000/api/jobs/sync -H "Authorization: Bearer <JOB_
   fresher, so pulling in literally everything would bury the useful
   postings. This is a product judgment call, not something CLAUDE.md
   specified — easy to loosen later if you'd rather see everything.
+
+---
+
+## Phase 4: AI match score
+
+### 1. Run the new migration
+
+Supabase dashboard → **SQL Editor** → paste the contents of
+`supabase/migrations/0003_job_matches.sql` → **Run**. Adds the
+`job_matches` cache table (one row per resume+job pair, owned by the user
+like `profiles`/`resumes` — not shared like `jobs`).
+
+### Nothing else needed
+
+No new keys — this phase reuses `GEMINI_API_KEY` from Phase 2 (still runs
+in mock mode if you haven't added it) and the regular Supabase setup from
+Phase 2.
+
+### Decisions I made for you
+
+- Scoring happens lazily on the `/jobs` page itself (reads the signed-in
+  user's primary resume, scores up to 5 not-yet-cached jobs per page load,
+  caches the rest), matching "score only when the user opens the jobs
+  page, in small batches" from CLAUDE.md. This means the first time you
+  open `/jobs` with a lot of results, only the first 5 unscored ones get a
+  score — reload the page (or revisit later) to let more fill in.
+  Already-scored jobs always sort to the top by score; unscored ones stay
+  in their original (newest-first) order below them.
+- I couldn't visually screenshot the match UI on the job cards (no live
+  Supabase to populate real data against), but the scoring logic itself
+  — including the mock heuristic's keyword matching — is covered by
+  `lib/ai.test.ts`.

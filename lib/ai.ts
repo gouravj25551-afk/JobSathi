@@ -4,6 +4,7 @@ import {
   StructuredResumeSchema,
   type StructuredResume,
 } from "@/lib/resume/schema";
+import { MatchResultSchema, type MatchResult } from "@/lib/match/schema";
 
 const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 
@@ -122,5 +123,110 @@ export async function structureResumeFromText(
     systemInstruction: STRUCTURE_RESUME_SYSTEM_INSTRUCTION,
     prompt: `Resume text:\n\n${rawText}`,
     schema: StructuredResumeSchema,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Job match scoring (Phase 4)
+// ---------------------------------------------------------------------------
+
+export type JobForMatching = {
+  title: string;
+  companyName: string;
+  descriptionText: string; // plain text, not HTML
+};
+
+function flattenResumeSkills(resume: StructuredResume): string[] {
+  const projectTech = resume.projects.flatMap((project) => project.tech);
+  return [
+    ...resume.skills.languages,
+    ...resume.skills.frameworks,
+    ...resume.skills.tools,
+    ...projectTech,
+  ];
+}
+
+const MATCH_SCORE_SYSTEM_INSTRUCTION = `You score how well a candidate's resume matches a job posting, for an Indian fresher/intern job-search app.
+
+Hard rule: only reference skills/experience that actually appear in the resume JSON you're given — never invent skills the candidate doesn't have. "missingSkills" should list skills the JOB asks for that are NOT in the resume.
+
+Respond with JSON matching exactly this shape:
+{
+  "score": number (0-100),
+  "matchingSkills": string[],
+  "missingSkills": string[],
+  "reason": string (one short sentence),
+  "shouldApply": "yes" | "maybe" | "no"
+}`;
+
+// Common tech keywords to scan for in mock mode, standing in for what an
+// LLM would otherwise extract from the job description as "required
+// skills". Deliberately a flat list, not trying to be exhaustive.
+const KNOWN_SKILLS = [
+  "javascript", "typescript", "python", "java", "c++", "c#", "go", "golang",
+  "ruby", "php", "sql", "react", "next.js", "nextjs", "vue", "angular",
+  "node.js", "nodejs", "express", "django", "flask", "spring", "docker",
+  "kubernetes", "aws", "gcp", "azure", "git", "mongodb", "postgresql",
+  "mysql", "redis", "graphql", "rest", "html", "css", "tailwind",
+  "machine learning", "tensorflow", "pytorch", "pandas", "numpy",
+];
+
+// Same bug class as lib/ats/fresher.ts: plain substring matching on free
+// text flags "react" inside "reaction", "go" inside "mango", etc. Treat
+// anything other than a letter/digit as a boundary (handles keywords like
+// "c++" and "node.js" that `\bword\b` can't, since `\b` needs a word
+// character on at least one side).
+function containsSkillKeyword(text: string, keyword: string): boolean {
+  const escaped = keyword.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+  return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i").test(text);
+}
+
+function mockMatchScore(
+  resume: StructuredResume,
+  job: JobForMatching
+): MatchResult {
+  const resumeSkillsLower = new Set(
+    flattenResumeSkills(resume).map((skill) => skill.toLowerCase())
+  );
+  const jobText = `${job.title} ${job.descriptionText}`.toLowerCase();
+
+  const jobSkills = KNOWN_SKILLS.filter((skill) => containsSkillKeyword(jobText, skill));
+  const matchingSkills = jobSkills.filter((skill) => resumeSkillsLower.has(skill));
+  const missingSkills = jobSkills.filter((skill) => !resumeSkillsLower.has(skill));
+
+  const score =
+    jobSkills.length === 0
+      ? 50
+      : Math.round((matchingSkills.length / jobSkills.length) * 100);
+
+  const shouldApply: MatchResult["shouldApply"] =
+    score >= 70 ? "yes" : score >= 40 ? "maybe" : "no";
+
+  const reason =
+    jobSkills.length === 0
+      ? "Couldn't detect specific tech skills in this posting — worth a manual look."
+      : `Matches ${matchingSkills.length} of ${jobSkills.length} key skills mentioned in this posting.`;
+
+  return {
+    score,
+    matchingSkills,
+    missingSkills,
+    reason,
+    shouldApply,
+  };
+}
+
+export async function scoreJobMatch(
+  resume: StructuredResume,
+  job: JobForMatching
+): Promise<MatchResult> {
+  if (isAiMocked) {
+    return mockMatchScore(resume, job);
+  }
+
+  return generateStructuredJSON({
+    systemInstruction: MATCH_SCORE_SYSTEM_INSTRUCTION,
+    prompt: `Candidate resume (JSON):\n${JSON.stringify(resume)}\n\nJob:\nTitle: ${job.title}\nCompany: ${job.companyName}\nDescription: ${job.descriptionText}`,
+    schema: MatchResultSchema,
   });
 }

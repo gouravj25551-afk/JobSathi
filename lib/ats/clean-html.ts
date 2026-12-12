@@ -32,3 +32,11 @@ export function cleanJobDescription(html: string): string {
     },
   }).trim();
 }
+
+// Plain text only, for feeding a job description into keyword matching
+// (match scoring) — not for display.
+export function stripHtmlToText(html: string): string {
+  return sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} })
+    .replace(/\s+/g, " ")
+    .trim();
+}

@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { createClient, supabaseNotConfiguredError } from "@/lib/supabase/server";
+import {
+  createClient,
+  getAuthClaims,
+  supabaseNotConfiguredError,
+} from "@/lib/supabase/server";
+import { getOrScoreMatches } from "@/lib/match/score-batch";
 import { JobCard, type JobRow } from "./job-card";
 
 export const instant = false; // reads searchParams every request
@@ -61,6 +66,26 @@ export default async function JobsPage({
     const { data, error } = await query;
     if (error) loadError = "Couldn't load jobs right now. Please try again.";
     jobs = data ?? [];
+
+    const claims = await getAuthClaims();
+    if (claims && jobs.length > 0) {
+      const matches = await getOrScoreMatches(
+        supabase,
+        claims.userId,
+        jobs.map((job) => job.id)
+      );
+
+      if (matches.size > 0) {
+        jobs = jobs
+          .map((job) => ({ ...job, match: matches.get(job.id) ?? null }))
+          .sort((a, b) => {
+            if (a.match && b.match) return b.match.score - a.match.score;
+            if (a.match) return -1;
+            if (b.match) return 1;
+            return 0;
+          });
+      }
+    }
   }
 
   return (
