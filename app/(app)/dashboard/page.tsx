@@ -68,12 +68,16 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Jobs</CardTitle>
-            <CardDescription>Coming soon</CardDescription>
-          </CardHeader>
-        </Card>
+        <Link href="/jobs">
+          <Card className="transition-colors hover:bg-accent/40">
+            <CardHeader>
+              <CardTitle>Jobs</CardTitle>
+              <CardDescription>
+                Browse jobs from Greenhouse, Lever and Ashby
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </Link>
         <Card>
           <CardHeader>
             <CardTitle>Tracker</CardTitle>

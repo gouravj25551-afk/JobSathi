@@ -113,3 +113,68 @@ doesn't play well with our server-side confirmation check. Point them at our
   UI) can be built and tested end-to-end without a real key. Once you add
   the key, it automatically switches to calling the real Gemini API — no
   code change needed.
+
+---
+
+## Phase 3: Job feed
+
+### 1. Run the new migration
+
+1. Supabase dashboard → **SQL Editor** → **New query**.
+2. Paste the contents of `supabase/migrations/0002_jobs.sql`, click **Run**.
+   This adds a `jobs` table that anyone can read, but only our own sync
+   script can write to (see below for why that needs a different key).
+
+### 2. Get your service role key (server-only — different from the anon key)
+
+1. **Project Settings → API Keys**. This time copy the **service_role**
+   key (not anon). This key bypasses Row Level Security completely.
+2. Add it to `.env.local`:
+   ```
+   SUPABASE_SERVICE_ROLE_KEY=<your service role key>
+   ```
+   This is different from the Phase 2 note telling you not to use this key
+   anywhere in *user-facing* client/server code — here it's used in exactly
+   one place (`lib/supabase/admin.ts`), only by our own job-sync script,
+   never reachable from a browser request. That's the standard, safe way to
+   let a trusted backend job write to a table regular users can only read.
+3. Also set a made-up secret so randoms can't trigger the sync route:
+   ```
+   JOB_SYNC_SECRET=<any random string, e.g. output of `openssl rand -hex 32`>
+   ```
+
+### 3. Fetch real jobs
+
+Run:
+```
+npm run sync-jobs
+```
+This fetches jobs from the 25 companies in `lib/ats/companies.ts` (verified
+real Greenhouse/Lever/Ashby boards), keeps only India-based or remote
+postings, and stores them. Takes under a minute. Re-run it anytime to
+refresh — it's safe to run repeatedly (upserts, and closes postings that
+disappeared). You can also trigger it over HTTP later (e.g. from a
+scheduled job) with:
+```
+curl -X POST http://localhost:3000/api/jobs/sync -H "Authorization: Bearer <JOB_SYNC_SECRET>"
+```
+
+### Decisions I made for you
+
+- I could run the ATS fetch logic for real (these are public APIs, no
+  credentials needed) but not the database write, since that needs your
+  real Supabase project. I verified the three fetchers (Greenhouse, Lever,
+  Ashby) against live data and the `jobs` table's Row Level Security
+  (public read, no write without the service role key) against the same
+  local-Postgres approach as Phase 2.
+- While testing, the fresher-friendly detector had a real bug: matching
+  "intern" as a plain substring flagged almost every single Stripe job,
+  because their standard boilerplate says "increase the GDP of the
+  *internet*". Fixed with word-boundary matching and added a regression
+  test (`lib/ats/fresher.test.ts`) so it can't silently come back.
+- I only ingest jobs that are India-based or remote (see
+  `lib/ats/relevance.ts`) — these companies' full boards have thousands of
+  US/EU-only roles that aren't realistically reachable for an Indian
+  fresher, so pulling in literally everything would bury the useful
+  postings. This is a product judgment call, not something CLAUDE.md
+  specified — easy to loosen later if you'd rather see everything.

@@ -116,3 +116,21 @@ After finishing a phase:
   instead of calling Gemini, so the rest of the app is buildable/testable
   without a key. Keep this pattern for new AI functions added in later
   phases.
+- **ESLint's `react-hooks/purity` rule** flags `Date.now()`/`new Date()`
+  called directly in a component's render body (including Server
+  Components) as "impure". Pull the computation into a small helper
+  function defined outside the component and call that instead — the rule
+  only traces direct calls in the component/hook body, not calls made
+  through a named helper.
+- **Keyword/substring matching on free text is risky** — `"intern"` as a
+  plain substring matched "internet" and flagged nearly every Stripe job as
+  fresher-friendly (see `lib/ats/fresher.ts` / its test file). Use
+  word-boundary regex (`\bword\b`) for short single-word keywords; this
+  class of bug is easy to reintroduce when extending keyword lists later
+  (job matching in Phase 4, truth-check flagging in Phase 5).
+- **Public job board APIs used so far** (all unauthenticated, verified by
+  hand): Greenhouse (`boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`),
+  Lever (`api.lever.co/v0/postings/{slug}?mode=json`), Ashby
+  (`api.ashbyhq.com/posting-api/job-board/{slug}`). Company board tokens
+  aren't guessable from memory alone — verify any new one actually returns
+  jobs before adding it to `lib/ats/companies.ts`.

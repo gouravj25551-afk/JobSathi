@@ -80,3 +80,86 @@ Once you've done the Supabase + Gemini setup in `WAITING_FOR_YOU.md`:
    of what the app code does) — this is enforced by the Row Level Security
    policies in `0001_init.sql`, which I verified in isolation (see
    `WAITING_FOR_YOU.md`).
+
+## Phase 3: Job feed
+
+### What was built
+
+- `lib/ats/companies.ts`: 25 companies that hire in India, each verified by
+  hand against their live Greenhouse/Lever/Ashby API (19 Greenhouse, 4
+  Lever, 2 Ashby) — see "How I verified the company list" below.
+- `lib/ats/{greenhouse,lever,ashby}.ts`: one fetcher per ATS, each
+  normalizing to the same `NormalizedJob` shape (`lib/ats/types.ts`).
+- `lib/ats/relevance.ts`: only ingest jobs that are India-based or remote —
+  these companies' boards have thousands of US/EU-only roles that aren't
+  realistically reachable for an Indian fresher.
+- `lib/ats/fresher.ts`: detects fresher/intern-friendly postings from the
+  title or description (word-boundary matched — see the bug below).
+- `lib/ats/clean-html.ts`: sanitizes the HTML each ATS returns
+  (`sanitize-html`) before it's stored or rendered — never trust third-party
+  HTML as-is.
+- `lib/ats/sync.ts`: fetches all 25 companies, filters, upserts into the
+  `jobs` table (keyed on `source` + `external_id`, so re-running never
+  duplicates), and marks postings that disappeared as `closed`.
+- `supabase/migrations/0002_jobs.sql`: the `jobs` table. Readable by anyone
+  (job listings aren't private), but only writable via the Supabase
+  **service role** key — regular users can never insert/update/delete rows
+  directly, only our own sync job can.
+- `lib/supabase/admin.ts`: the service-role client, used only by the sync
+  path (`app/api/jobs/sync/route.ts`, a secret-protected POST route, and
+  `scripts/sync-jobs.ts`, a standalone script — `npm run sync-jobs`).
+- `/jobs`: public page (no login needed to browse), search by title/company,
+  filters for location, posted-within, remote-only, fresher-friendly-only,
+  sorted newest first, each card links out to the original posting.
+- Vitest: `lib/ats/fresher.test.ts` (5 tests, including the real bug below
+  as a permanent regression test).
+
+### A real bug the tests caught
+
+The first version of the fresher-friendly detector matched "intern" as a
+plain substring. Almost every single Stripe posting got flagged as
+intern-friendly — because Stripe's standard company blurb says "increase
+the GDP of the **intern**et". Fixed with word-boundary regex matching
+(`\bintern\b`) and locked in with a regression test so it can't quietly
+come back when someone (me, in a later phase) tweaks the keyword list.
+
+### How I verified the company list
+
+I don't have a way to know which real companies currently use
+Greenhouse/Lever/Ashby and hire in India from training data alone (board
+tokens change, companies switch ATS providers), so I tested candidate
+company slugs directly against each ATS's public API
+(`boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com` — all public,
+no key needed) and only kept companies that: (a) returned a real job list,
+and (b) had a meaningful number of jobs located in India or explicitly
+marked remote. This is why the list leans toward companies with real India
+engineering presence (Groww, Paytm, Meesho, Okta, MongoDB, Zscaler, etc.)
+rather than companies I merely "remembered" as using these ATSs.
+
+### What's mocked / not yet tested for real
+
+- **The actual database write** — `lib/ats/sync.ts`'s upsert/close-stale
+  logic is type-checked and carefully reviewed, but I don't have a real
+  Supabase project to run it against yet (same Docker limitation as Phase
+  2). The three fetchers themselves (the part most likely to break, since
+  they depend on exact third-party response shapes) were tested against
+  live data, not mocked.
+
+### How to test it yourself
+
+1. Make sure you've done the Phase 3 steps in `WAITING_FOR_YOU.md` (new
+   migration, service role key, `JOB_SYNC_SECRET`).
+2. Run `npm run sync-jobs`. You should see something like
+   `Synced 25 companies. Upserted 800 jobs, closed 0 stale postings.`
+   (exact numbers change daily as companies post/close jobs).
+3. `npm run dev`, open `http://localhost:3000/jobs` — no login needed. You
+   should see a list of real, current job postings.
+4. Try the search box (e.g. search "Bangalore" or a company name), check
+   **Fresher-friendly only**, and change **Any time** to **Last 7 days** —
+   the list should narrow each time.
+5. Click **View** on any job — it should open the real company's actual
+   job posting in a new tab.
+6. Run `npm run sync-jobs` a second time — the counts should show mostly
+   0 newly "upserted" rows changing meaningfully (same jobs get updated in
+   place, not duplicated) unless jobs genuinely opened/closed since the
+   first run.
