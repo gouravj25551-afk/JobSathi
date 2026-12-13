@@ -9,6 +9,8 @@ import {
 import { prepareApplication, runTruthCheck } from "@/lib/ai";
 import { stripHtmlToText } from "@/lib/ats/clean-html";
 import { EMPTY_STRUCTURED_RESUME } from "@/lib/resume/schema";
+import { getMonthlyApplicationUsage } from "@/lib/application/quota";
+import { checkAndRecordRateLimit } from "@/lib/rate-limit";
 
 export type PrepareActionState = { error?: string };
 
@@ -44,6 +46,25 @@ export async function prepareApplicationAction(
     .single();
 
   if (!job) return { error: "This job couldn't be found." };
+
+  const { data: existingApplication } = await supabase
+    .from("applications")
+    .select("id")
+    .eq("user_id", claims.userId)
+    .eq("job_id", job.id)
+    .maybeSingle();
+
+  if (!existingApplication) {
+    const usage = await getMonthlyApplicationUsage(supabase, claims.userId);
+    if (usage.used >= usage.limit) {
+      return {
+        error: `You've used all ${usage.limit} free prepared applications this month. It resets on the 1st — or re-prepare one you've already started anytime.`,
+      };
+    }
+  }
+
+  const rateLimit = await checkAndRecordRateLimit(claims.userId, "prepare-application");
+  if (!rateLimit.allowed) return { error: rateLimit.error };
 
   const sourceResume = resume.structured_json ?? EMPTY_STRUCTURED_RESUME;
 

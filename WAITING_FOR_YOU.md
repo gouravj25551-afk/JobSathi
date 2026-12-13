@@ -4,6 +4,27 @@ Things only you can do, organized by phase. Nothing here blocks the build —
 I keep working and use mock/local fallbacks where needed (see "Decisions I
 made for you" at the bottom of each phase).
 
+## Quick-start checklist (do these in order)
+
+1. Create a Supabase project, get your URL + anon key, paste into
+   `.env.local` (Phase 2, step 1-2 below).
+2. Turn on email auth + point the email templates at `/auth/confirm`
+   (Phase 2, steps 3-3b).
+3. Run migrations `0001` through `0005` in the Supabase SQL Editor, in
+   order (one per phase — 2, 3, 4, 5, 8 below each link theirs).
+4. Get a Gemini API key, paste into `.env.local` (optional — mock mode
+   works without it).
+5. Get your Supabase **service role** key + make up a `JOB_SYNC_SECRET`,
+   paste into `.env.local` (Phase 3).
+6. Run `npm run sync-jobs` once to populate real jobs.
+7. `npm run dev`, sign up, do one real signup → login → prepare an
+   application → download the PDF, end to end, yourself.
+8. Load the Chrome extension (`extension/` folder) and try it on a real
+   application page (Phase 7).
+9. When ready to go live: deploy to Cloudflare (Phase 8 below), then
+   update `NEXT_PUBLIC_SITE_URL`, the email templates' site URL, and the
+   extension's `host_permissions`/`API_BASE` to your real domain.
+
 ---
 
 ## Phase 2: Login and resume
@@ -315,3 +336,134 @@ The extension can't be installed automatically — only you can do that:
   risking a wrong guess.
 - `/api/extension/login` currently has no rate limiting — same gap every
   auth-adjacent endpoint has until Phase 8 adds it project-wide.
+
+---
+
+## Phase 8: Safety, limits, launch prep
+
+### 1. Run the new migration
+
+Supabase dashboard → **SQL Editor** → paste
+`supabase/migrations/0005_rate_limits.sql` → **Run**. Adds the
+`ai_rate_limits` log table the rate limiter reads/writes.
+
+### 2. Deploy to Cloudflare
+
+**Important first: "Cloudflare Pages" has moved on.** When CLAUDE.md was
+written, "Cloudflare Pages" meant Cloudflare's static-hosting product. As
+of now, Cloudflare itself steers full-stack Next.js apps (Server Actions,
+Route Handlers, a Node-runtime proxy — everything this app uses) toward
+**Cloudflare Workers** instead, via an adapter. I researched this rather
+than guess, since giving you a deploy guide for a deprecated path would
+have wasted your time. I used the **OpenNext adapter**
+(`@opennextjs/cloudflare`) — the mature, stable option (Cloudflare's own
+newer "vinext" tool is still in beta). It's still Cloudflare, still free
+tier — just a different product name than CLAUDE.md originally said.
+
+I already ran the adapter's setup for you (`npx @opennextjs/cloudflare
+migrate`) and verified the build completes — `wrangler.jsonc`,
+`open-next.config.ts`, `.dev.vars`, `public/_headers`, and the
+`preview`/`deploy` npm scripts are all already in the repo. You just need
+to connect it to your actual Cloudflare account:
+
+1. Go to https://dash.cloudflare.com and sign up / log in (free).
+2. From the project root, run:
+   ```
+   npx wrangler login
+   ```
+   This opens a browser tab to authorize the CLI against your account.
+3. Set your production secrets (these do **not** come from `.env.local` —
+   Cloudflare Workers needs them set separately):
+   ```
+   npx wrangler secret put NEXT_PUBLIC_SUPABASE_URL
+   npx wrangler secret put NEXT_PUBLIC_SUPABASE_ANON_KEY
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+   npx wrangler secret put GEMINI_API_KEY
+   npx wrangler secret put GEMINI_MODEL
+   npx wrangler secret put JOB_SYNC_SECRET
+   npx wrangler secret put NEXT_PUBLIC_SITE_URL
+   ```
+   Each prompts you to paste the value. For `NEXT_PUBLIC_SITE_URL`, use the
+   `*.workers.dev` URL Cloudflare gives you after your first deploy (or a
+   custom domain if you set one up) — not `localhost`.
+4. Deploy:
+   ```
+   npm run deploy
+   ```
+   This builds Next.js, transforms it for Workers, and pushes it live.
+   Cloudflare prints your live URL when it's done.
+5. **Go back and update `NEXT_PUBLIC_SITE_URL`** (step 3) to match the real
+   URL you were just given, then redeploy (`npm run deploy` again) so
+   email confirmation/reset links point at the right place.
+6. In Supabase, update **Authentication → URL Configuration** (Site URL
+   and Redirect URLs) to your real domain instead of `localhost:3000`, and
+   re-check the email template step in Phase 2 above still points at
+   `{{ .SiteURL }}` (it auto-updates since it's templated).
+
+### 3. Keep the job feed fresh (optional but recommended)
+
+`/api/jobs/sync` needs to be triggered on a schedule once live — nothing
+calls it automatically. The simplest free option is a scheduled GitHub
+Actions workflow in this repo:
+
+```yaml
+# .github/workflows/sync-jobs.yml
+on:
+  schedule:
+    - cron: "0 */6 * * *" # every 6 hours
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -X POST https://<your-domain>/api/jobs/sync \
+            -H "Authorization: Bearer ${{ secrets.JOB_SYNC_SECRET }}"
+```
+Add `JOB_SYNC_SECRET` as a GitHub Actions repository secret (same value as
+in Cloudflare) if you set this up. I didn't create this file myself since
+it needs your real deployed domain to be useful.
+
+### Decisions I made for you
+
+- **Cloudflare Workers' free plan caps CPU time at 10ms per request.**
+  This is a real constraint I can't fully evaluate without a live
+  deployment — PDF generation (`lib/resume/render-pdf.ts`) and PDF text
+  extraction (`lib/resume/extract-text.ts`) are the two places doing
+  actual CPU work (AI calls mostly wait on the network, which doesn't
+  count against this limit). **Please test resume upload and PDF download
+  on the real deployed site once it's live.** If you see timeout-ish
+  errors there specifically, Cloudflare's $5/month Workers plan removes
+  this cap — you don't need it to launch, only if you hit it.
+- **Disabled Next.js's `cacheComponents`/Partial Prerendering** (an
+  experimental Next 16 feature the original project scaffold turned on by
+  default) after OpenNext's Cloudflare build explicitly warned it isn't
+  fully supported there yet. This also removed several `export const
+  instant = false` lines I'd added in earlier phases — they're meaningless
+  without that flag and became hard build errors once I turned it off, so
+  I deleted them rather than leave dead code. The app's actual behavior
+  (static where possible, dynamic where needed) is unchanged; it just uses
+  Next's older, more broadly-compatible rendering model now.
+- **Rate limits** (`lib/rate-limit.ts`): resume structuring 10/hour, job
+  match scoring 60/hour, prepare-application 20/hour, per user — generous
+  enough not to bother a real user, tight enough to stop a runaway loop
+  or script from running up the Gemini bill. Logged in a database table
+  rather than in-memory, since Cloudflare Workers don't share memory
+  across requests the way a single persistent server would.
+- **Free limit**: 5 *newly prepared* applications per calendar month,
+  shown on the dashboard and on each job's page. Re-preparing (regenerating)
+  an application you've already started doesn't count again — only brand
+  new ones do.
+- **Account deletion**: verified for real (not just reviewed) against a
+  local Postgres — created two users with profiles/resumes/applications/
+  job_matches, deleted one's `auth.users` row, and confirmed every one of
+  their rows disappeared via the `on delete cascade` foreign keys while
+  the other user's data was untouched. The storage file (resume PDF) and
+  the `auth.users` row itself are deleted explicitly in
+  `deleteAccountAction` (via the service-role admin client, since a user
+  can't delete their own `auth.users` row through the normal client) —
+  please still do one real test yourself (create a throwaway test account,
+  delete it, confirm in the Supabase dashboard that its rows are gone).
+- I did not write a dedicated terms-of-service page or cookie-consent
+  banner — not mentioned in CLAUDE.md's Phase 8 scope, and legal copy
+  beyond "here's what we store and why" (which the Privacy page already
+  covers) isn't something I should be drafting unprompted.

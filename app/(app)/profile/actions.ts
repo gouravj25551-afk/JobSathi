@@ -1,7 +1,9 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ProfileFormSchema } from "@/lib/profile/schema";
 
 export type ProfileActionState = {
@@ -69,4 +71,39 @@ export async function saveProfileAction(
   revalidatePath("/profile");
   revalidatePath("/dashboard");
   return { success: true };
+}
+
+export type DeleteAccountState = { error?: string };
+
+// Permanently deletes the signed-in user's account and every row that
+// references it. profiles/resumes/applications/job_matches/ai_rate_limits
+// all have `on delete cascade` to auth.users, so deleting the auth user
+// wipes all of them in one step — we only need to separately delete their
+// resume file in storage (not covered by SQL foreign keys) and the auth
+// user itself, both of which require the service-role admin client since a
+// user can't delete their own auth.users row through the normal client.
+export async function deleteAccountAction(): Promise<DeleteAccountState> {
+  const claims = await getAuthClaims();
+  if (!claims) redirect("/login");
+
+  const admin = createAdminClient();
+
+  const { error: storageError } = await admin.storage
+    .from("resumes")
+    .remove([`${claims.userId}/resume.pdf`]);
+  if (storageError) {
+    console.error("deleteAccountAction (storage):", storageError);
+    // Not fatal — proceed with deleting the account regardless.
+  }
+
+  const { error: deleteError } = await admin.auth.admin.deleteUser(claims.userId);
+  if (deleteError) {
+    console.error("deleteAccountAction (auth):", deleteError);
+    return { error: "Couldn't delete your account. Please try again." };
+  }
+
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+
+  redirect("/");
 }

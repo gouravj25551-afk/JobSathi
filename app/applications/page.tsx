@@ -6,8 +6,6 @@ import {
 } from "@/lib/supabase/server";
 import { Board, type BoardApplication } from "./board";
 
-export const instant = false;
-
 function daysAgo(days: number) {
   return Date.now() - days * 24 * 60 * 60 * 1000;
 }

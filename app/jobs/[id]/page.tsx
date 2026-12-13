@@ -7,9 +7,8 @@ import {
   supabaseNotConfiguredError,
 } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
+import { getMonthlyApplicationUsage } from "@/lib/application/quota";
 import { PrepareButton } from "./prepare-button";
-
-export const instant = false;
 
 export default async function JobDetailPage({
   params,
@@ -40,6 +39,7 @@ export default async function JobDetailPage({
 
   const claims = await getAuthClaims();
   let existingApplicationId: string | null = null;
+  let usage: { used: number; limit: number } | null = null;
 
   if (claims) {
     const { data: application } = await supabase
@@ -49,6 +49,10 @@ export default async function JobDetailPage({
       .eq("job_id", job.id)
       .maybeSingle();
     existingApplicationId = application?.id ?? null;
+
+    if (!existingApplicationId) {
+      usage = await getMonthlyApplicationUsage(supabase, claims.userId);
+    }
   }
 
   return (
@@ -91,6 +95,13 @@ export default async function JobDetailPage({
             <PrepareButton jobId={job.id} />
           )}
         </div>
+
+        {usage && (
+          <p className="text-xs text-muted-foreground">
+            {usage.used} of {usage.limit} free prepared applications used
+            this month.
+          </p>
+        )}
 
         {/* Safe: description_html was sanitized by lib/ats/clean-html.ts
             before being stored, at ingestion time — not raw third-party

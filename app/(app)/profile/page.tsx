@@ -1,5 +1,6 @@
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
 import { ProfileForm } from "./profile-form";
+import { DeleteAccount } from "./delete-account";
 
 export default async function ProfilePage() {
   const claims = await getAuthClaims();
@@ -33,6 +34,7 @@ export default async function ProfilePage() {
           portfolioUrl: profile?.portfolio_url ?? "",
         }}
       />
+      <DeleteAccount />
     </div>
   );
 }

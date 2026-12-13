@@ -1,9 +1,5 @@
 import { LoginForm } from "./login-form";
 
-// Reads searchParams (next/error) on every request — no static shell worth
-// prerendering ahead of that.
-export const instant = false;
-
 export default async function LoginPage({
   searchParams,
 }: {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
+import { getMonthlyApplicationUsage } from "@/lib/application/quota";
 import {
   Card,
   CardHeader,
@@ -18,7 +19,7 @@ export default async function DashboardPage() {
 
   const supabase = await createClient();
 
-  const [{ data: profile }, { count: resumeCount }] = await Promise.all([
+  const [{ data: profile }, { count: resumeCount }, usage] = await Promise.all([
     supabase
       .from("profiles")
       .select("full_name")
@@ -28,6 +29,7 @@ export default async function DashboardPage() {
       .from("resumes")
       .select("id", { count: "exact", head: true })
       .eq("user_id", claims.userId),
+    getMonthlyApplicationUsage(supabase, claims.userId),
   ]);
 
   const hasProfile = Boolean(profile?.full_name);
@@ -87,6 +89,11 @@ export default async function DashboardPage() {
           </Card>
         </Link>
       </div>
+
+      <p className="text-sm text-muted-foreground">
+        {usage.used} of {usage.limit} free prepared applications used this
+        month.
+      </p>
 
       {!hasResume && (
         <Button render={<Link href="/resume" />} nativeButton={false} className="w-fit">

@@ -4,8 +4,6 @@ import { createClient, getAuthClaims } from "@/lib/supabase/server";
 import { EMPTY_TRUTH_CHECK } from "@/lib/application/schema";
 import { ApplicationForm } from "./application-form";
 
-export const instant = false;
-
 export default async function ApplicationPage({
   params,
 }: {

@@ -4,10 +4,6 @@ import { getAuthClaims } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { logOutAction } from "../(auth)/actions";
 
-// Every page under this layout needs the signed-in user — there's no
-// meaningful static shell to show before that.
-export const instant = false;
-
 export default async function AppLayout({
   children,
 }: {

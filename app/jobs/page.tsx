@@ -7,8 +7,6 @@ import {
 import { getOrScoreMatches } from "@/lib/match/score-batch";
 import { JobCard, type JobRow } from "./job-card";
 
-export const instant = false; // reads searchParams every request
-
 type SearchParams = {
   q?: string;
   location?: string;

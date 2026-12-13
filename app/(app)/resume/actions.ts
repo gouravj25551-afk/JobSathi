@@ -8,6 +8,7 @@ import {
   StructuredResumeSchema,
   type StructuredResume,
 } from "@/lib/resume/schema";
+import { checkAndRecordRateLimit } from "@/lib/rate-limit";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -61,6 +62,9 @@ export async function uploadResumeAction(
         "That PDF doesn't seem to have readable text in it. Try exporting it differently.",
     };
   }
+
+  const rateLimit = await checkAndRecordRateLimit(claims.userId, "resume-structure");
+  if (!rateLimit.allowed) return { error: rateLimit.error };
 
   let structured: StructuredResume;
   try {

@@ -20,7 +20,10 @@ clicks Submit), and tracks applications.
 4. Never put API keys in code or commits. Use `.env.local` and keep
    `.env.example` updated.
 5. Keep everything on free tiers: Supabase free, Gemini API free/cheap tier,
-   Cloudflare Pages for hosting.
+   Cloudflare for hosting (deployed via the OpenNext adapter to Cloudflare
+   Workers — "Cloudflare Pages" no longer supports full-stack Next.js with
+   Server Actions; Workers is Cloudflare's current path for that, still
+   free-tier. See `WAITING_FOR_YOU.md` Phase 8 for why).
 6. The user's data is private: users can delete their account and all their
    data.
 
@@ -151,6 +154,21 @@ After finishing a phase:
   headers on the server — that exemption only applies to requests made
   from the extension's own context (background/popup), not from a content
   script's page-world fetch.
+- **Cloudflare deployment**: "Cloudflare Pages" (classic static hosting) no
+  longer supports full-stack Next.js (Server Actions, Route Handlers, a
+  Node-runtime proxy). Deployed instead via `@opennextjs/cloudflare` to
+  Cloudflare Workers — still free tier, just a different product name.
+  Config already in the repo (`wrangler.jsonc`, `open-next.config.ts`);
+  see `WAITING_FOR_YOU.md` Phase 8 for the account-specific steps (login,
+  secrets, deploy). Workers' free plan caps CPU time at 10ms/request —
+  worth knowing if PDF generation ever seems to fail only in production.
+- **Next 16's `cacheComponents`/Partial Prerendering is off** — the
+  create-next-app scaffold turned it on by default, but OpenNext's
+  Cloudflare build warned it isn't fully supported there yet, so it's
+  disabled in `next.config.ts`. Don't re-enable it without checking that
+  warning is gone first. Any new page needing per-request data just
+  renders dynamically by default now — no `export const instant = false`
+  needed (that only exists/compiles when `cacheComponents` is on).
 - **The "intern"/"internet" substring bug recurred** in `lib/ai.ts`'s mock
   match scorer (same mistake, different file: `jobText.includes("react")`
   matched inside "reaction"). Fixed with a boundary check that treats

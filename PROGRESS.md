@@ -388,3 +388,83 @@ application in JobSathi, log into the extension popup with the same
 account, open that job's actual application form on the company's own
 site, click **Fill with JobSathi**, and check everything before you
 submit it yourself.
+
+## Phase 8: Safety, limits, launch prep
+
+### What was built
+
+- `/privacy`: what's stored, how it's used, links to account deletion.
+- `/profile`'s "Danger zone": type-to-confirm **Delete my account and
+  data** button (`deleteAccountAction`) — deletes the resume file from
+  storage and the `auth.users` row via the service-role admin client;
+  every other table (profiles, resumes, applications, job_matches,
+  ai_rate_limits) cascades automatically via `on delete cascade` foreign
+  keys.
+- `lib/rate-limit.ts`: a database-backed sliding-window rate limiter
+  (`ai_rate_limits` table, migration `0005`) wired into all three AI call
+  sites — resume structuring, job match scoring, and prepare-application.
+  Not in-memory, since Cloudflare Workers don't persist memory across
+  requests.
+- `lib/application/quota.ts`: the 5-free-applications-per-calendar-month
+  limit, enforced in `prepareApplicationAction` (only counts genuinely new
+  applications, not re-generations) and shown as a usage counter on the
+  dashboard and on each job's page.
+- Friendly error messages were already in place from earlier phases
+  (every AI call site catches failures and shows a plain-English message,
+  never a raw error) — reviewed again here for consistency, no changes
+  needed.
+- Deployment: migrated the project to Cloudflare Workers via
+  `@opennextjs/cloudflare` (`wrangler.jsonc`, `open-next.config.ts`,
+  updated `package.json` scripts) after researching that "Cloudflare
+  Pages" no longer supports full-stack Next.js — see `WAITING_FOR_YOU.md`
+  for why and for your account-specific deploy steps.
+- Disabled Next 16's `cacheComponents`/Partial Prerendering (inherited
+  from the Phase 1 scaffold) after OpenNext's Cloudflare build warned it
+  isn't fully supported there — removed the now-meaningless `export const
+  instant = false` lines this required across 6 files.
+
+### A real finding from testing, not just reviewing
+
+I actually ran the OpenNext Cloudflare build locally (`npx
+opennextjs-cloudflare build`) rather than assuming the adapter would just
+work — this is what surfaced the `cacheComponents` incompatibility
+warning. Disabling it and rebuilding confirmed the warning disappeared and
+the build still succeeds; the only remaining warning is that Node.js
+middleware (our `proxy.ts`) is "experimental" on Cloudflare, which is
+expected and not something to fix (there's no alternative to using
+Node-runtime middleware with `@supabase/ssr`).
+
+I also re-validated account deletion against the local Postgres setup
+used throughout this project: created two fake users each with a profile,
+resume, application, and job match; deleted one user's `auth.users` row;
+confirmed all four of their rows disappeared while the other user's data
+was completely untouched.
+
+### What's mocked / not yet tested for real
+
+- The actual Cloudflare deployment (`npm run deploy`) — needs your
+  Cloudflare account. I verified the *build* succeeds locally, which is
+  the part most likely to break, but not a live deploy.
+- Cloudflare Workers' free-tier 10ms CPU/request limit, specifically for
+  PDF generation/extraction — can't be measured without a live deployment.
+- Real end-to-end account deletion against actual Supabase Auth (the
+  `auth.admin.deleteUser` call) — verified the cascade logic for real, but
+  not the live Admin API call itself.
+
+### How to test it yourself
+
+1. Try to prepare a 6th application in one calendar month (or temporarily
+   lower `FREE_APPLICATIONS_PER_MONTH` in `lib/application/quota.ts` to 1
+   to test faster) — you should see "You've used all N free prepared
+   applications this month" instead of a new one generating.
+2. Check the usage counter on `/dashboard` and on a job's page — it should
+   match however many you've actually prepared this month.
+3. Open `/privacy` — read it over, click through to `/profile`.
+4. On `/profile`, scroll to **Danger zone**. The delete button should stay
+   disabled until you type `DELETE` exactly. On a throwaway test account
+   (not your real one!), confirm deletion actually signs you out and that
+   the account is gone if you try to log back in.
+5. Once you've deployed (see `WAITING_FOR_YOU.md`), open the live URL and
+   re-run the core flows (signup, resume upload, prepare an application,
+   download the PDF) for real — this environment couldn't do that part
+   for you.

@@ -118,8 +118,11 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="px-6 py-8 text-center text-sm text-muted-foreground">
-        Built for Indian freshers and interns.
+      <footer className="flex flex-col items-center gap-2 px-6 py-8 text-center text-sm text-muted-foreground">
+        <span>Built for Indian freshers and interns.</span>
+        <Link href="/privacy" className="hover:underline">
+          Privacy
+        </Link>
       </footer>
     </div>
   );

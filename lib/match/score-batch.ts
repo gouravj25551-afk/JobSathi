@@ -2,6 +2,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { scoreJobMatch } from "@/lib/ai";
 import { stripHtmlToText } from "@/lib/ats/clean-html";
 import { EMPTY_STRUCTURED_RESUME } from "@/lib/resume/schema";
+import { checkAndRecordRateLimit } from "@/lib/rate-limit";
 import type { MatchResult } from "./schema";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -58,6 +59,9 @@ export async function getOrScoreMatches(
     .in("id", unscoredIds);
 
   for (const job of unscoredJobs ?? []) {
+    const rateLimit = await checkAndRecordRateLimit(userId, "job-match");
+    if (!rateLimit.allowed) break; // quietly stop; remaining jobs score on a later page load
+
     try {
       const match = await scoreJobMatch(
         resume.structured_json ?? EMPTY_STRUCTURED_RESUME,
