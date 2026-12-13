@@ -142,6 +142,15 @@ After finishing a phase:
   an unused last parameter named `_prev` in this shape (harmless — it's a
   warning, not an error, since the preceding bound arg makes positional
   "last unused arg" detection fire).
+- **Chrome extension (Manifest V3) + Next.js API auth**: the extension
+  can't send the website's auth cookies, so `app/api/extension/*` routes
+  use bearer-token auth instead (`lib/supabase/bearer.ts` — a Supabase
+  client with the JWT in the `Authorization` header, which still respects
+  RLS correctly). Cross-origin fetches from the extension's background
+  service worker to `host_permissions`-declared origins don't need CORS
+  headers on the server — that exemption only applies to requests made
+  from the extension's own context (background/popup), not from a content
+  script's page-world fetch.
 - **The "intern"/"internet" substring bug recurred** in `lib/ai.ts`'s mock
   match scorer (same mistake, different file: `jobText.includes("react")`
   matched inside "reaction"). Fixed with a boundary check that treats

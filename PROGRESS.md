@@ -332,3 +332,59 @@ part going forward.
 6. Prepare a fresh application you haven't touched yet, open its editor,
    click **Mark as applied** there instead of on the board — confirm it
    shows up under "Applied" back on `/applications`.
+
+## Phase 7: Chrome extension
+
+### What was built
+
+- `extension/manifest.json`: Manifest V3, matches Greenhouse/Lever/Ashby
+  pages only (JobSathi's hard rule — no bots on other job sites).
+- `extension/background.js`: the only code that talks to JobSathi's API.
+  Holds the login session (`chrome.storage.local`) and proxies lookup/PDF
+  requests for the content script.
+- `extension/content.js` + `content.css`: injects a "Fill with JobSathi"
+  button on matching pages. Detects the job from the URL, fills name/
+  email/phone/links/screening answers it recognizes, attaches the
+  tailored resume PDF to the file input, and shows "Please review
+  everything and click Submit yourself." — it never touches a Submit
+  button.
+- `extension/popup.html`/`popup.js`: login form for the user's JobSathi
+  account (stores a session token, not the password).
+- `extension/lib/field-matcher.js`: the URL-parsing (which job is this?)
+  and label-matching (which field is "notice period"?) logic, kept DOM-free
+  so it's unit-testable.
+- New API routes for the extension (bearer-token auth, since the extension
+  can't send the website's cookies): `POST /api/extension/login`,
+  `GET /api/extension/lookup`, `GET /api/extension/resume-pdf` — see
+  `lib/supabase/bearer.ts` for the shared auth helper.
+- Vitest: `extension/lib/field-matcher.test.js` — tests the URL parser and
+  label matcher against real URLs/label text captured from live job pages
+  (not made up).
+
+### How I verified the field selectors are real, not guessed
+
+I fetched three actual, currently-live application form pages — a Groww
+posting on Greenhouse, a Meesho posting on Lever, a Supabase posting on
+Ashby — and inspected every input/textarea's id, name, and associated
+label text. That's where `content.js`'s per-ATS selectors
+(`#first_name`/`#last_name`/`#email`/`#phone`/`#resume` for Greenhouse,
+`name="name"`/`name="email"`/`name="urls[LinkedIn]"`/etc. for Lever,
+`#_systemfield_name`/`#_systemfield_email`/etc. for Ashby) came from —
+and it's exactly what `lib/field-matcher.test.js` tests against.
+
+### What's mocked / not yet tested for real
+
+- The actual extension, loaded in a real Chrome browser, clicking the
+  button on a real application page — this environment has no display to
+  run a real (non-headless) browser with an extension loaded. See
+  `WAITING_FOR_YOU.md` for exactly what I could and couldn't verify, and
+  what to check yourself.
+
+### How to test it yourself
+
+See `extension/README.md` for the full step-by-step (load unpacked, log
+in, open a real application form, click the button). In short: prepare an
+application in JobSathi, log into the extension popup with the same
+account, open that job's actual application form on the company's own
+site, click **Fill with JobSathi**, and check everything before you
+submit it yourself.

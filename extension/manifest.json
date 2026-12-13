@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "JobSathi Autofill",
+  "version": "0.1.0",
+  "description": "Fills your JobSathi prepared application into Greenhouse, Lever and Ashby forms. You always review and click Submit yourself.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JobSathi"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["http://localhost:3000/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["content.css"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["lib/field-matcher.js"],
+      "matches": [
+        "https://*.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*"
+      ]
+    }
+  ]
+}

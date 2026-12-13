@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>JobSathi</title>
+    <style>
+      body {
+        width: 260px;
+        padding: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 13px;
+        color: #171717;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 12px;
+      }
+      h1 span {
+        color: #0d9488;
+      }
+      label {
+        display: block;
+        margin-top: 8px;
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        margin-top: 4px;
+        border: 1px solid #d4d4d4;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      button {
+        width: 100%;
+        margin-top: 12px;
+        padding: 8px;
+        background: #0d9488;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      #message {
+        margin-top: 8px;
+        color: #991b1b;
+      }
+      #logged-in {
+        display: none;
+      }
+      #logged-in button {
+        background: transparent;
+        color: #171717;
+        border: 1px solid #d4d4d4;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Job<span>Sathi</span></h1>
+
+    <form id="login-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" required />
+      <label for="password">Password</label>
+      <input id="password" type="password" required />
+      <button type="submit" id="login-button">Log in</button>
+      <p id="message"></p>
+    </form>
+
+    <div id="logged-in">
+      <p>Logged in as <strong id="logged-in-email"></strong></p>
+      <p style="color: #525252">
+        Open a Greenhouse, Lever or Ashby job page and click "Fill with
+        JobSathi".
+      </p>
+      <button id="logout-button">Log out</button>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

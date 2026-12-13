@@ -271,3 +271,47 @@ specifically so this phase wouldn't need its own.
 - "Interview rate" = (interview + offer) ÷ (applications with an
   `applied_at` date) — shows "—" until you've marked at least one
   application as applied, rather than a misleading 0%.
+
+---
+
+## Phase 7: Chrome extension
+
+### Nothing needed to build it, but you need to load + test it yourself
+
+The extension can't be installed automatically — only you can do that:
+
+1. Run `npm run dev` so the app is live at `http://localhost:3000`.
+2. Open `chrome://extensions`, turn on **Developer mode**, click
+   **Load unpacked**, and pick the `extension/` folder in this project.
+3. Full test steps are in `extension/README.md`.
+
+### Decisions I made for you
+
+- **No Docker/display to run a real Chrome browser in this environment**,
+  so I couldn't click through the actual extension popup → Greenhouse/
+  Lever/Ashby form → fill flow myself. What I *did* verify for real:
+  - Fetched live, current application-form pages from Groww (Greenhouse),
+    Meesho (Lever), and Supabase (Ashby) and inspected their actual DOM
+    (field ids/names/labels) to write the fill logic — not guessed from
+    memory. See `PROGRESS.md` for what I found.
+  - Unit-tested the URL-parsing and label-matching logic
+    (`extension/lib/field-matcher.js`) against those exact real URLs and
+    label strings.
+  - Validated `manifest.json` is well-formed JSON and every `.js` file
+    parses without a syntax error.
+  - Used a dynamic `import()` for the shared logic module instead of
+    declaring the content script itself as an ES module (`"type":
+    "module"` in a static `content_scripts` manifest entry) — I wasn't
+    fully certain that's supported the same way across Chrome versions,
+    and dynamic `import()` from a classic content script is a long-settled
+    capability, so I took the safer, more conservative option rather than
+    guess.
+  - **Please do the actual click-through test yourself** before trusting
+    this on a real application — it's the one part of this phase I
+    genuinely could not verify end-to-end.
+- Only fills fields it recognizes by a fixed set of keywords (see
+  `CATEGORY_KEYWORDS` in `lib/field-matcher.js`) — company-specific
+  questions outside that list are deliberately left blank rather than
+  risking a wrong guess.
+- `/api/extension/login` currently has no rate limiting — same gap every
+  auth-adjacent endpoint has until Phase 8 adds it project-wide.
