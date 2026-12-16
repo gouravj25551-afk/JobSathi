@@ -1,10 +1,16 @@
 import Link from "next/link";
+import { SlidersHorizontal, SearchX } from "lucide-react";
 import {
   createClient,
   getAuthClaims,
   supabaseNotConfiguredError,
 } from "@/lib/supabase/server";
 import { getOrScoreMatches } from "@/lib/match/score-batch";
+import { isDevSampleMode, SAMPLE_JOBS } from "@/lib/dev/sample-data";
+import { SampleDataBanner } from "@/components/dev/sample-banner";
+import { AppShell } from "@/components/app-shell";
+import { Logo } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
 import { JobCard, type JobRow } from "./job-card";
 
 type SearchParams = {
@@ -26,6 +32,91 @@ const POSTED_OPTIONS = [
   { value: "30", label: "Last 30 days" },
 ];
 
+function filterSampleJobs(jobs: JobRow[], params: SearchParams) {
+  const q = params.q?.trim().toLowerCase() ?? "";
+  const location = params.location?.trim().toLowerCase() ?? "";
+  const remoteOnly = params.remote === "on";
+  const fresherOnly = params.fresher === "on";
+  const posted = params.posted ?? "any";
+  const cutoff = posted !== "any" ? Date.now() - Number(posted) * 86_400_000 : null;
+
+  return jobs.filter((job) => {
+    if (q && !`${job.title} ${job.company_name}`.toLowerCase().includes(q)) return false;
+    if (location && !job.location.toLowerCase().includes(location)) return false;
+    if (remoteOnly && !job.is_remote) return false;
+    if (fresherOnly && !job.is_fresher_friendly) return false;
+    if (cutoff && job.posted_at && new Date(job.posted_at).getTime() < cutoff) return false;
+    return true;
+  });
+}
+
+function FilterForm({ q, location, posted, remoteOnly, fresherOnly }: {
+  q: string;
+  location: string;
+  posted: string;
+  remoteOnly: boolean;
+  fresherOnly: boolean;
+}) {
+  return (
+    <form className="flex flex-col gap-4 rounded-xl bg-card p-4 shadow-soft">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="q" className="text-xs font-medium text-muted-foreground">
+          Search
+        </label>
+        <input
+          id="q"
+          type="text"
+          name="q"
+          defaultValue={q}
+          placeholder="Title or company"
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="location" className="text-xs font-medium text-muted-foreground">
+          Location
+        </label>
+        <input
+          id="location"
+          type="text"
+          name="location"
+          defaultValue={location}
+          placeholder="City"
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="posted" className="text-xs font-medium text-muted-foreground">
+          Posted
+        </label>
+        <select
+          id="posted"
+          name="posted"
+          defaultValue={posted}
+          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {POSTED_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="remote" defaultChecked={remoteOnly} className="size-4 accent-primary" />
+        Remote only
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="fresher" defaultChecked={fresherOnly} className="size-4 accent-primary" />
+        Fresher-friendly only
+      </label>
+      <Button type="submit" size="sm">
+        Apply filters
+      </Button>
+    </form>
+  );
+}
+
 export default async function JobsPage({
   searchParams,
 }: {
@@ -39,10 +130,15 @@ export default async function JobsPage({
   const posted = params.posted ?? "any";
 
   const configError = supabaseNotConfiguredError();
-  let jobs: JobRow[] = [];
-  let loadError: string | null = configError;
+  const usingSampleData = Boolean(configError) && isDevSampleMode;
 
-  if (!configError) {
+  let jobs: JobRow[] = [];
+  let loadError: string | null = configError && !usingSampleData ? configError : null;
+  let claims: Awaited<ReturnType<typeof getAuthClaims>> = null;
+
+  if (usingSampleData) {
+    jobs = filterSampleJobs(SAMPLE_JOBS, params);
+  } else if (!configError) {
     const supabase = await createClient();
     let query = supabase
       .from("jobs")
@@ -65,7 +161,7 @@ export default async function JobsPage({
     if (error) loadError = "Couldn't load jobs right now. Please try again.";
     jobs = data ?? [];
 
-    const claims = await getAuthClaims();
+    claims = await getAuthClaims();
     if (claims && jobs.length > 0) {
       const matches = await getOrScoreMatches(
         supabase,
@@ -86,82 +182,77 @@ export default async function JobsPage({
     }
   }
 
+  const filterForm = (
+    <FilterForm q={q} location={location} posted={posted} remoteOnly={remoteOnly} fresherOnly={fresherOnly} />
+  );
+
+  const content = (
+    <div className="flex flex-col gap-6 px-6 py-8 sm:px-10">
+      {usingSampleData && <SampleDataBanner />}
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
+        <p className="mt-1 text-muted-foreground">
+          From company career pages only — Greenhouse, Lever and Ashby.
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+        <div className="hidden lg:block">{filterForm}</div>
+
+        <details className="group rounded-xl bg-card shadow-soft lg:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <SlidersHorizontal className="size-4" /> Filters
+          </summary>
+          <div className="border-t border-border/60 p-4 pt-4">{filterForm}</div>
+        </details>
+
+        <div className="flex flex-col gap-4">
+          {loadError ? (
+            <p className="text-muted-foreground">{loadError}</p>
+          ) : jobs.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-xl bg-card py-16 text-center shadow-soft">
+              <SearchX className="size-8 text-muted-foreground" />
+              <p className="font-medium">No jobs match those filters</p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Try widening your search, or check back after the next sync.
+              </p>
+              <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/jobs" />}>
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            jobs.map((job) => <JobCard key={job.id} job={job} />)
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (claims || usingSampleData) {
+    return (
+      <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"}>
+        {content}
+      </AppShell>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col">
       <header className="flex items-center justify-between px-6 py-5 sm:px-10">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          Job<span className="text-primary">Sathi</span>
+        <Link href="/">
+          <Logo />
         </Link>
-        <Link href="/dashboard" className="text-sm hover:underline">
-          Dashboard
-        </Link>
+        <nav className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/login" />}>
+            Log in
+          </Button>
+          <Button size="sm" nativeButton={false} render={<Link href="/signup" />}>
+            Sign up
+          </Button>
+        </nav>
       </header>
-
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-8 sm:px-10">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
-          <p className="mt-1 text-muted-foreground">
-            From company career pages only — Greenhouse, Lever and Ashby.
-          </p>
-        </div>
-
-        <form className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-center">
-          <input
-            type="text"
-            name="q"
-            defaultValue={q}
-            placeholder="Search title or company"
-            className="h-9 flex-1 min-w-40 rounded-md border bg-transparent px-3 text-sm"
-          />
-          <input
-            type="text"
-            name="location"
-            defaultValue={location}
-            placeholder="Location"
-            className="h-9 w-40 rounded-md border bg-transparent px-3 text-sm"
-          />
-          <select
-            name="posted"
-            defaultValue={posted}
-            className="h-9 rounded-md border bg-transparent px-2 text-sm"
-          >
-            {POSTED_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="remote" defaultChecked={remoteOnly} />
-            Remote only
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="fresher" defaultChecked={fresherOnly} />
-            Fresher-friendly only
-          </label>
-          <button
-            type="submit"
-            className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-          >
-            Filter
-          </button>
-        </form>
-
-        {loadError ? (
-          <p className="text-muted-foreground">{loadError}</p>
-        ) : jobs.length === 0 ? (
-          <p className="text-muted-foreground">
-            No jobs match those filters yet. Try widening your search, or
-            check back after the next sync.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {jobs.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
-        )}
-      </main>
+      {content}
     </div>
   );
 }
