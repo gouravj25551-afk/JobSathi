@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { TriangleAlert } from "lucide-react";
 import { deleteAccountAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,8 +21,10 @@ export function DeleteAccount() {
   }
 
   return (
-    <section className="mt-10 flex flex-col gap-3 rounded-xl border border-destructive/40 p-5">
-      <h2 className="font-medium text-destructive">Danger zone</h2>
+    <section className="mt-10 flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive-subtle/40 p-5">
+      <h2 className="flex items-center gap-2 font-medium text-destructive">
+        <TriangleAlert className="size-4" /> Danger zone
+      </h2>
       <p className="text-sm text-muted-foreground">
         Permanently deletes your account, profile, resume, and every
         application and note you&apos;ve created. This cannot be undone.

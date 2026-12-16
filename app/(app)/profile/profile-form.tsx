@@ -5,6 +5,7 @@ import { saveProfileAction, type ProfileActionState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { SubmitButton } from "@/components/auth/submit-button";
 
 type Values = {
@@ -70,75 +71,93 @@ export function ProfileForm({ defaultValues }: { defaultValues: Values }) {
         </Alert>
       )}
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field
-          id="fullName"
-          label="Full name"
-          defaultValue={defaultValues.fullName}
-          error={errors.fullName}
-          required
-        />
-        <Field
-          id="phone"
-          label="Phone"
-          defaultValue={defaultValues.phone}
-          error={errors.phone}
-          required
-        />
-        <Field
-          id="email"
-          label="Email"
-          type="email"
-          defaultValue={defaultValues.email}
-          error={errors.email}
-          required
-        />
-        <Field
-          id="city"
-          label="City"
-          defaultValue={defaultValues.city}
-          error={errors.city}
-        />
-        <Field
-          id="college"
-          label="College"
-          defaultValue={defaultValues.college}
-          error={errors.college}
-        />
-        <Field
-          id="degree"
-          label="Degree"
-          defaultValue={defaultValues.degree}
-          error={errors.degree}
-        />
-        <Field
-          id="graduationYear"
-          label="Graduation year"
-          defaultValue={defaultValues.graduationYear}
-          error={errors.graduationYear}
-        />
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Basic details</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-5 sm:grid-cols-2">
+          <Field
+            id="fullName"
+            label="Full name"
+            defaultValue={defaultValues.fullName}
+            error={errors.fullName}
+            required
+          />
+          <Field
+            id="phone"
+            label="Phone"
+            defaultValue={defaultValues.phone}
+            error={errors.phone}
+            required
+          />
+          <Field
+            id="email"
+            label="Email"
+            type="email"
+            defaultValue={defaultValues.email}
+            error={errors.email}
+            required
+          />
+          <Field
+            id="city"
+            label="City"
+            defaultValue={defaultValues.city}
+            error={errors.city}
+          />
+        </CardContent>
+      </Card>
 
-      <div className="flex flex-col gap-5 border-t pt-5 sm:grid sm:grid-cols-2 sm:gap-5 sm:space-y-0">
-        <Field
-          id="linkedinUrl"
-          label="LinkedIn URL"
-          defaultValue={defaultValues.linkedinUrl}
-          error={errors.linkedinUrl}
-        />
-        <Field
-          id="githubUrl"
-          label="GitHub URL"
-          defaultValue={defaultValues.githubUrl}
-          error={errors.githubUrl}
-        />
-        <Field
-          id="portfolioUrl"
-          label="Portfolio URL"
-          defaultValue={defaultValues.portfolioUrl}
-          error={errors.portfolioUrl}
-        />
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Education</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-5 sm:grid-cols-2">
+          <Field
+            id="college"
+            label="College"
+            defaultValue={defaultValues.college}
+            error={errors.college}
+          />
+          <Field
+            id="degree"
+            label="Degree"
+            defaultValue={defaultValues.degree}
+            error={errors.degree}
+          />
+          <Field
+            id="graduationYear"
+            label="Graduation year"
+            defaultValue={defaultValues.graduationYear}
+            error={errors.graduationYear}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Links</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-5 sm:grid-cols-2">
+          <Field
+            id="linkedinUrl"
+            label="LinkedIn URL"
+            defaultValue={defaultValues.linkedinUrl}
+            error={errors.linkedinUrl}
+          />
+          <Field
+            id="githubUrl"
+            label="GitHub URL"
+            defaultValue={defaultValues.githubUrl}
+            error={errors.githubUrl}
+          />
+          <Field
+            id="portfolioUrl"
+            label="Portfolio URL"
+            defaultValue={defaultValues.portfolioUrl}
+            error={errors.portfolioUrl}
+          />
+        </CardContent>
+      </Card>
 
       <SubmitButton>Save profile</SubmitButton>
     </form>
