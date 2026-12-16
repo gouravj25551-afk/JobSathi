@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { uploadResumeAction, type UploadActionState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +9,20 @@ import { SubmitButton } from "@/components/auth/submit-button";
 
 const initialState: UploadActionState = {};
 
-export function UploadForm({ hasResume }: { hasResume: boolean }) {
+export function UploadForm({
+  hasResume,
+  onUploaded,
+}: {
+  hasResume: boolean;
+  onUploaded?: () => void;
+}) {
   const [state, formAction] = useActionState(uploadResumeAction, initialState);
+
+  // Only used by the onboarding wizard, to advance to the next step.
+  useEffect(() => {
+    if (state.success) onUploaded?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.success]);
 
   return (
     <form

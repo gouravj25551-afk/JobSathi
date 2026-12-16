@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { saveProfileAction, type ProfileActionState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,9 +54,22 @@ function Field({
   );
 }
 
-export function ProfileForm({ defaultValues }: { defaultValues: Values }) {
+export function ProfileForm({
+  defaultValues,
+  onSaved,
+}: {
+  defaultValues: Values;
+  onSaved?: () => void;
+}) {
   const [state, formAction] = useActionState(saveProfileAction, initialState);
   const errors = state.fieldErrors ?? {};
+
+  // Only used by the onboarding wizard, to advance to the next step — the
+  // standalone /profile page doesn't pass onSaved, so this is a no-op there.
+  useEffect(() => {
+    if (state.success) onSaved?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.success]);
 
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-5">

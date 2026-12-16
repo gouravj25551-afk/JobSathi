@@ -32,7 +32,7 @@ export async function signUpAction(
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${origin}/auth/confirm?next=/dashboard` },
+    options: { emailRedirectTo: `${origin}/auth/confirm?next=/onboarding` },
   });
 
   if (error) return { error: friendlyAuthError(error) };
