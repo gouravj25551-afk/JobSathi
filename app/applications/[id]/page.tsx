@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
+import { getDisplayName } from "@/lib/profile/get-display-name";
 import { EMPTY_TRUTH_CHECK } from "@/lib/application/schema";
-import { isDevSampleMode, SAMPLE_APPLICATION_DETAIL } from "@/lib/dev/sample-data";
+import { isDevSampleMode, SAMPLE_PROFILE, SAMPLE_APPLICATION_DETAIL } from "@/lib/dev/sample-data";
 import { SampleDataBanner } from "@/components/dev/sample-banner";
 import { AppShell } from "@/components/app-shell";
 import { ApplicationForm } from "./application-form";
@@ -26,6 +27,7 @@ export default async function ApplicationPage({
   let screeningAnswers;
   let truthCheck;
   let initialStatus;
+  let userName: string = SAMPLE_PROFILE.fullName;
 
   if (sample) {
     jobTitle = sample.jobTitle;
@@ -37,6 +39,7 @@ export default async function ApplicationPage({
     initialStatus = sample.status;
   } else {
     const supabase = await createClient();
+    userName = await getDisplayName(supabase, claims!.userId, claims!.email);
     const { data: application } = await supabase
       .from("applications")
       .select(
@@ -64,7 +67,7 @@ export default async function ApplicationPage({
   }
 
   return (
-    <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"}>
+    <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"} userName={userName}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8 sm:px-10">
         {sample && <SampleDataBanner />}
 

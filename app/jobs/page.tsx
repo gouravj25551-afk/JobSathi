@@ -1,17 +1,19 @@
 import Link from "next/link";
-import { SlidersHorizontal, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import {
   createClient,
   getAuthClaims,
   supabaseNotConfiguredError,
 } from "@/lib/supabase/server";
 import { getOrScoreMatches } from "@/lib/match/score-batch";
-import { isDevSampleMode, SAMPLE_JOBS } from "@/lib/dev/sample-data";
+import { getDisplayName } from "@/lib/profile/get-display-name";
+import { isDevSampleMode, SAMPLE_PROFILE, SAMPLE_JOBS } from "@/lib/dev/sample-data";
 import { SampleDataBanner } from "@/components/dev/sample-banner";
 import { AppShell } from "@/components/app-shell";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { JobCard, type JobRow } from "./job-card";
+import { JobsFilters } from "./jobs-filters";
 
 type SearchParams = {
   q?: string;
@@ -24,13 +26,6 @@ type SearchParams = {
 function daysAgoIso(days: number) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
-
-const POSTED_OPTIONS = [
-  { value: "any", label: "Any time" },
-  { value: "1", label: "Last 24 hours" },
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-];
 
 function filterSampleJobs(jobs: JobRow[], params: SearchParams) {
   const q = params.q?.trim().toLowerCase() ?? "";
@@ -50,73 +45,6 @@ function filterSampleJobs(jobs: JobRow[], params: SearchParams) {
   });
 }
 
-function FilterForm({ q, location, posted, remoteOnly, fresherOnly }: {
-  q: string;
-  location: string;
-  posted: string;
-  remoteOnly: boolean;
-  fresherOnly: boolean;
-}) {
-  return (
-    <form className="flex flex-col gap-4 rounded-xl bg-card p-4 shadow-soft">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="q" className="text-xs font-medium text-muted-foreground">
-          Search
-        </label>
-        <input
-          id="q"
-          type="text"
-          name="q"
-          defaultValue={q}
-          placeholder="Title or company"
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="location" className="text-xs font-medium text-muted-foreground">
-          Location
-        </label>
-        <input
-          id="location"
-          type="text"
-          name="location"
-          defaultValue={location}
-          placeholder="City"
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="posted" className="text-xs font-medium text-muted-foreground">
-          Posted
-        </label>
-        <select
-          id="posted"
-          name="posted"
-          defaultValue={posted}
-          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {POSTED_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="remote" defaultChecked={remoteOnly} className="size-4 accent-primary" />
-        Remote only
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="fresher" defaultChecked={fresherOnly} className="size-4 accent-primary" />
-        Fresher-friendly only
-      </label>
-      <Button type="submit" size="sm">
-        Apply filters
-      </Button>
-    </form>
-  );
-}
-
 export default async function JobsPage({
   searchParams,
 }: {
@@ -128,6 +56,7 @@ export default async function JobsPage({
   const remoteOnly = params.remote === "on";
   const fresherOnly = params.fresher === "on";
   const posted = params.posted ?? "any";
+  const hasActiveFilters = Boolean(q || location || remoteOnly || fresherOnly || posted !== "any");
 
   const configError = supabaseNotConfiguredError();
   const usingSampleData = Boolean(configError) && isDevSampleMode;
@@ -135,9 +64,11 @@ export default async function JobsPage({
   let jobs: JobRow[] = [];
   let loadError: string | null = configError && !usingSampleData ? configError : null;
   let claims: Awaited<ReturnType<typeof getAuthClaims>> = null;
+  let userName: string | undefined;
 
   if (usingSampleData) {
     jobs = filterSampleJobs(SAMPLE_JOBS, params);
+    userName = SAMPLE_PROFILE.fullName;
   } else if (!configError) {
     const supabase = await createClient();
     let query = supabase
@@ -162,29 +93,31 @@ export default async function JobsPage({
     jobs = data ?? [];
 
     claims = await getAuthClaims();
-    if (claims && jobs.length > 0) {
-      const matches = await getOrScoreMatches(
-        supabase,
-        claims.userId,
-        jobs.map((job) => job.id)
-      );
+    if (claims) {
+      userName = await getDisplayName(supabase, claims.userId, claims.email);
 
-      if (matches.size > 0) {
-        jobs = jobs
-          .map((job) => ({ ...job, match: matches.get(job.id) ?? null }))
-          .sort((a, b) => {
-            if (a.match && b.match) return b.match.score - a.match.score;
-            if (a.match) return -1;
-            if (b.match) return 1;
-            return 0;
-          });
+      if (jobs.length > 0) {
+        const matches = await getOrScoreMatches(
+          supabase,
+          claims.userId,
+          jobs.map((job) => job.id)
+        );
+
+        if (matches.size > 0) {
+          jobs = jobs
+            .map((job) => ({ ...job, match: matches.get(job.id) ?? null }))
+            .sort((a, b) => {
+              if (a.match && b.match) return b.match.score - a.match.score;
+              if (a.match) return -1;
+              if (b.match) return 1;
+              return 0;
+            });
+        }
       }
     }
   }
 
-  const filterForm = (
-    <FilterForm q={q} location={location} posted={posted} remoteOnly={remoteOnly} fresherOnly={fresherOnly} />
-  );
+  const filtersInitial = { q, location, posted, remote: remoteOnly, fresher: fresherOnly };
 
   const content = (
     <div className="flex flex-col gap-6 px-6 py-8 sm:px-10">
@@ -198,16 +131,27 @@ export default async function JobsPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-        <div className="hidden lg:block">{filterForm}</div>
+        <div className="hidden lg:block">
+          <JobsFilters initial={filtersInitial} idPrefix="desktop" />
+        </div>
 
         <details className="group rounded-xl bg-card shadow-soft lg:hidden">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-            <SlidersHorizontal className="size-4" /> Filters
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <span>Filters{hasActiveFilters ? " (active)" : ""}</span>
+            <span className="text-xs text-muted-foreground group-open:hidden">Tap to open</span>
           </summary>
-          <div className="border-t border-border/60 p-4 pt-4">{filterForm}</div>
+          <div className="border-t border-border/60 p-4 pt-4">
+            <JobsFilters initial={filtersInitial} idPrefix="mobile" />
+          </div>
         </details>
 
         <div className="flex flex-col gap-4">
+          {!loadError && (
+            <p className="text-sm text-muted-foreground">
+              {jobs.length} {jobs.length === 1 ? "job" : "jobs"} found
+            </p>
+          )}
+
           {loadError ? (
             <p className="text-muted-foreground">{loadError}</p>
           ) : jobs.length === 0 ? (
@@ -217,9 +161,11 @@ export default async function JobsPage({
               <p className="max-w-sm text-sm text-muted-foreground">
                 Try widening your search, or check back after the next sync.
               </p>
-              <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/jobs" />}>
-                Clear filters
-              </Button>
+              {hasActiveFilters && (
+                <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/jobs" />}>
+                  Clear filters
+                </Button>
+              )}
             </div>
           ) : (
             jobs.map((job) => <JobCard key={job.id} job={job} />)
@@ -231,7 +177,7 @@ export default async function JobsPage({
 
   if (claims || usingSampleData) {
     return (
-      <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"}>
+      <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"} userName={userName}>
         {content}
       </AppShell>
     );

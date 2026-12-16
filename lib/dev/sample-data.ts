@@ -2,6 +2,7 @@ import type { StructuredResume } from "@/lib/resume/schema";
 import type { MatchResult } from "@/lib/match/schema";
 import type { ApplicationContent, TruthCheckResult } from "@/lib/application/schema";
 import type { ApplicationStatus } from "@/lib/application/status";
+import { FREE_APPLICATIONS_PER_MONTH } from "@/lib/application/quota";
 import type { JobRow } from "@/app/jobs/job-card";
 
 // True whenever Supabase isn't configured — the same condition every other
@@ -260,25 +261,44 @@ export function getSampleJob(id: string) {
   };
 }
 
-export const SAMPLE_USAGE = { used: 2, limit: 5 };
-
 export type SampleApplication = {
   id: string;
   status: ApplicationStatus;
   notes: string;
   jobTitle: string;
   companyName: string;
+  // Days ago the application was marked "applied" (null if it hasn't been,
+  // i.e. still "saved" or "preparing") — the one source of truth every
+  // page's "applied"/"interview rate"/"applied this week" numbers derive
+  // from, instead of each page recomputing its own filter and risking the
+  // two disagreeing.
+  appliedDaysAgo: number | null;
 };
 
 export const SAMPLE_APPLICATIONS: SampleApplication[] = [
-  { id: "sample-app-1", status: "saved", notes: "", jobTitle: "QA Engineer Intern", companyName: "Contoso" },
-  { id: "sample-app-2", status: "preparing", notes: "", jobTitle: "Data Analyst Intern", companyName: "Initech" },
+  {
+    id: "sample-app-1",
+    status: "saved",
+    notes: "",
+    jobTitle: "QA Engineer Intern",
+    companyName: "Contoso",
+    appliedDaysAgo: null,
+  },
+  {
+    id: "sample-app-2",
+    status: "preparing",
+    notes: "",
+    jobTitle: "Data Analyst Intern",
+    companyName: "Initech",
+    appliedDaysAgo: null,
+  },
   {
     id: "sample-app-3",
     status: "applied",
     notes: "Applied via referral from Rohit.",
     jobTitle: "Full Stack Engineer — New Grad",
     companyName: "Fabrikam",
+    appliedDaysAgo: 2,
   },
   {
     id: "sample-app-4",
@@ -286,6 +306,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     notes: "Round 1 scheduled for next Tuesday.",
     jobTitle: "Backend Developer (Fresher)",
     companyName: "Northwind Labs",
+    appliedDaysAgo: 5,
   },
   {
     id: "sample-app-5",
@@ -293,9 +314,40 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     notes: "Offer received — negotiating start date.",
     jobTitle: "Frontend Engineer Intern",
     companyName: "Zylker",
+    appliedDaysAgo: 18,
   },
-  { id: "sample-app-6", status: "rejected", notes: "", jobTitle: "Software Engineer I", companyName: "Globex" },
+  {
+    id: "sample-app-6",
+    status: "rejected",
+    notes: "",
+    jobTitle: "Software Engineer I",
+    companyName: "Globex",
+    appliedDaysAgo: 30,
+  },
 ];
+
+// Derived once here and imported everywhere (dashboard stat cards, the
+// tracker's header cards) instead of being recomputed per page — the only
+// way to guarantee they can't drift out of agreement with each other.
+export const SAMPLE_APPLIED_COUNT = SAMPLE_APPLICATIONS.filter(
+  (a) => a.appliedDaysAgo !== null
+).length;
+export const SAMPLE_INTERVIEW_COUNT = SAMPLE_APPLICATIONS.filter(
+  (a) => a.status === "interview" || a.status === "offer"
+).length;
+export const SAMPLE_APPLIED_THIS_WEEK = SAMPLE_APPLICATIONS.filter(
+  (a) => a.appliedDaysAgo !== null && a.appliedDaysAgo <= 7
+).length;
+export const SAMPLE_INTERVIEW_RATE =
+  SAMPLE_APPLIED_COUNT > 0
+    ? Math.round((SAMPLE_INTERVIEW_COUNT / SAMPLE_APPLIED_COUNT) * 100)
+    : null;
+
+// 3 of the 6 sample applications above represent ones prepared earlier this
+// calendar month (the other 3 are older, so they don't count against the
+// free monthly limit) — matches FREE_APPLICATIONS_PER_MONTH so the sidebar
+// counter never drifts out of sync with the real quota rule.
+export const SAMPLE_USAGE = { used: 3, limit: FREE_APPLICATIONS_PER_MONTH };
 
 export const SAMPLE_TRUTH_CHECK: TruthCheckResult = {
   flaggedResumeBullets: [

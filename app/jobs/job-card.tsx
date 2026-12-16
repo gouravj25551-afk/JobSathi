@@ -28,9 +28,21 @@ function timeAgo(iso: string | null) {
   return months === 1 ? "1 month ago" : `${months} months ago`;
 }
 
+// The whole card is clickable (a single stretched <Link> layered behind
+// everything via position:absolute+inset-0) rather than just the title, so
+// tapping anywhere opens the job detail page. The "Original posting"
+// button is lifted above it with `relative z-10` so it stays independently
+// clickable — without that it'd be unreachable, since an absolutely
+// positioned sibling with the default z-index paints above static in-flow
+// content regardless of DOM order.
 export function JobCard({ job }: { job: JobRow }) {
   return (
-    <Card className="transition-shadow hover:shadow-soft-lg">
+    <Card className="relative transition-shadow hover:shadow-soft-lg">
+      <Link
+        href={`/jobs/${job.id}`}
+        className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        aria-label={`${job.title} at ${job.company_name}`}
+      />
       <CardContent className="flex items-start gap-4">
         <div
           className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-base font-semibold text-accent-foreground"
@@ -42,9 +54,7 @@ export function JobCard({ job }: { job: JobRow }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <Link href={`/jobs/${job.id}`} className="font-medium hover:underline">
-                {job.title}
-              </Link>
+              <p className="font-medium">{job.title}</p>
               <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
                 {job.company_name}
                 {job.location && (
@@ -78,7 +88,7 @@ export function JobCard({ job }: { job: JobRow }) {
           <Button
             size="sm"
             variant="outline"
-            className="mt-3"
+            className="relative z-10 mt-3"
             nativeButton={false}
             render={<a href={job.url} target="_blank" rel="noopener noreferrer" />}
           >

@@ -4,7 +4,14 @@ import {
   getAuthClaims,
   supabaseNotConfiguredError,
 } from "@/lib/supabase/server";
-import { isDevSampleMode, SAMPLE_APPLICATIONS } from "@/lib/dev/sample-data";
+import { getDisplayName } from "@/lib/profile/get-display-name";
+import {
+  isDevSampleMode,
+  SAMPLE_PROFILE,
+  SAMPLE_APPLICATIONS,
+  SAMPLE_APPLIED_THIS_WEEK,
+  SAMPLE_INTERVIEW_RATE,
+} from "@/lib/dev/sample-data";
 import { SampleDataBanner } from "@/components/dev/sample-banner";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,24 +39,23 @@ export default async function ApplicationsPage() {
   let boardApplications: BoardApplication[];
   let appliedThisWeek: number;
   let interviewRate: number | null;
+  let userName: string = SAMPLE_PROFILE.fullName;
 
   if (usingSampleData) {
     boardApplications = SAMPLE_APPLICATIONS;
-    appliedThisWeek = 2;
-    const appliedCount = SAMPLE_APPLICATIONS.filter((a) =>
-      ["applied", "interview", "offer", "rejected"].includes(a.status)
-    ).length;
-    const advancedCount = SAMPLE_APPLICATIONS.filter(
-      (a) => a.status === "interview" || a.status === "offer"
-    ).length;
-    interviewRate = appliedCount > 0 ? Math.round((advancedCount / appliedCount) * 100) : null;
+    appliedThisWeek = SAMPLE_APPLIED_THIS_WEEK;
+    interviewRate = SAMPLE_INTERVIEW_RATE;
   } else {
     const supabase = await createClient();
-    const { data } = await supabase
-      .from("applications")
-      .select("id, status, notes, applied_at, jobs(title, company_name)")
-      .eq("user_id", claims!.userId)
-      .order("created_at", { ascending: false });
+    const [{ data }, name] = await Promise.all([
+      supabase
+        .from("applications")
+        .select("id, status, notes, applied_at, jobs(title, company_name)")
+        .eq("user_id", claims!.userId)
+        .order("created_at", { ascending: false }),
+      getDisplayName(supabase, claims!.userId, claims!.email),
+    ]);
+    userName = name;
 
     const applications = data ?? [];
     appliedThisWeek = applications.filter(
@@ -75,7 +81,7 @@ export default async function ApplicationsPage() {
   }
 
   return (
-    <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"}>
+    <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"} userName={userName}>
       <div className="flex flex-col gap-6 px-6 py-8 sm:px-10">
         {usingSampleData && <SampleDataBanner />}
 

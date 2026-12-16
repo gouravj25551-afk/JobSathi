@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   Target,
   FileText,
@@ -122,6 +123,23 @@ const FAQS = [
   },
 ];
 
+const IN_ACTION = [
+  {
+    src: "/screenshots/dashboard-preview.png",
+    alt: "The JobSathi dashboard, showing match stats, top job matches and recent activity",
+    title: "Your dashboard, at a glance",
+    description:
+      "Jobs matched, applications prepared, interviews — and your top matches, ranked by score.",
+  },
+  {
+    src: "/screenshots/job-detail-preview.png",
+    alt: "A job detail page showing an 88% match score with matching and missing skill chips",
+    title: "See exactly why you match",
+    description:
+      "Matching skills, missing skills, and a plain-English reason — before you spend time preparing an application.",
+  },
+];
+
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
@@ -140,58 +158,66 @@ export default function Home() {
 
       <main className="flex flex-1 flex-col items-center">
         {/* Hero */}
-        <section className="grid w-full max-w-6xl items-center gap-12 px-6 py-16 sm:py-24 lg:grid-cols-2 lg:px-10">
-          <div className="flex flex-col items-start gap-6 animate-fade-in">
-            <Badge className="bg-warm-subtle text-warm-subtle-foreground">
-              Built for Indian freshers &amp; interns
-            </Badge>
-            <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-              Your AI sathi for job hunting
-            </h1>
-            <p className="max-w-xl text-lg text-muted-foreground">
-              JobSathi finds real jobs from company career pages, shows you how well you
-              match, and helps you write honest, tailored applications — you stay in
-              control of every click.
-            </p>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" className="h-11 px-6 text-base" nativeButton={false} render={<Link href="/signup" />}>
-                Sign up free
-              </Button>
-              <Button variant="outline" size="lg" className="h-11 px-6 text-base" nativeButton={false} render={<Link href="/login" />}>
-                Log in
-              </Button>
+        <section className="relative w-full overflow-hidden">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,var(--color-accent),transparent)] opacity-60 dark:opacity-30"
+          />
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-32 lg:px-10">
+            <div className="flex flex-col items-start gap-7 animate-fade-in">
+              <Badge className="bg-warm-subtle text-warm-subtle-foreground">
+                Built for Indian freshers &amp; interns
+              </Badge>
+              <h1 className="text-5xl font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl">
+                Your AI sathi for job hunting
+              </h1>
+              <p className="max-w-xl text-lg text-muted-foreground lg:text-xl">
+                JobSathi finds real jobs from company career pages, shows you how well you
+                match, and helps you write honest, tailored applications — you stay in
+                control of every click.
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button size="lg" className="h-12 px-7 text-base" nativeButton={false} render={<Link href="/signup" />}>
+                  Sign up free
+                </Button>
+                <Button variant="outline" size="lg" className="h-12 px-7 text-base" nativeButton={false} render={<Link href="/login" />}>
+                  Log in
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <HeroMockup />
+            <HeroMockup />
+          </div>
         </section>
 
         {/* How it works */}
-        <section className="w-full max-w-6xl px-6 py-16 sm:py-20 lg:px-10">
-          <SectionHeading
-            eyebrow="How it works"
-            title="From resume to review-ready application"
-            description="Four steps, and you're always the one who clicks Submit."
-          />
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {HOW_IT_WORKS.map((step, i) => (
-              <Card key={step.title}>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                      <step.icon className="size-5" />
+        <div className="w-full bg-muted/40">
+          <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-20 lg:px-10">
+            <SectionHeading
+              eyebrow="How it works"
+              title="From resume to review-ready application"
+              description="Four steps, and you're always the one who clicks Submit."
+            />
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {HOW_IT_WORKS.map((step, i) => (
+                <Card key={step.title}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                        <step.icon className="size-5" />
+                      </div>
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
                     </div>
-                    <span className="text-sm font-medium text-muted-foreground">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                  </div>
-                  <CardTitle className="text-base">{step.title}</CardTitle>
-                  <CardDescription>{step.description}</CardDescription>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-        </section>
+                    <CardTitle className="text-base">{step.title}</CardTitle>
+                    <CardDescription>{step.description}</CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </div>
 
         {/* Features */}
         <section className="w-full max-w-6xl px-6 py-16 sm:py-20 lg:px-10">
@@ -214,8 +240,39 @@ export default function Home() {
           </div>
         </section>
 
+        {/* See it in action */}
+        <div className="w-full bg-accent/20">
+          <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-20 lg:px-10">
+            <SectionHeading
+              eyebrow="See it in action"
+              title="The real product, not a mockup"
+              description="Actual screenshots from the app — shown here in preview mode, since this is a fresh account with no Supabase project connected."
+            />
+            <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-8">
+              {IN_ACTION.map((shot) => (
+                <div key={shot.src} className="flex flex-col gap-4">
+                  <BrowserFrame>
+                    <Image
+                      src={shot.src}
+                      alt={shot.alt}
+                      width={1280}
+                      height={800}
+                      className="h-auto w-full"
+                      sizes="(min-width: 1024px) 560px, 100vw"
+                    />
+                  </BrowserFrame>
+                  <div className="text-center">
+                    <h3 className="font-medium">{shot.title}</h3>
+                    <p className="text-sm text-muted-foreground">{shot.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
         {/* What we never do */}
-        <section className="w-full max-w-3xl px-6 py-12 sm:py-16">
+        <section className="w-full max-w-3xl px-6 py-16 sm:py-20">
           <div className="rounded-xl bg-card p-6 shadow-soft sm:p-10">
             <h2 className="text-center text-2xl font-semibold tracking-tight">
               What we never do
@@ -232,24 +289,26 @@ export default function Home() {
         </section>
 
         {/* Built for Indian freshers */}
-        <section className="w-full max-w-6xl px-6 py-16 sm:py-20 lg:px-10">
-          <SectionHeading
-            eyebrow="Why JobSathi"
-            title="Built for the Indian fresher job search specifically"
-            description="Not a global job board with an India filter bolted on."
-          />
-          <div className="mt-10 grid gap-6 sm:grid-cols-3">
-            {FOR_FRESHERS.map((item) => (
-              <div key={item.title} className="flex flex-col gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-warm-subtle text-warm-subtle-foreground">
-                  <item.icon className="size-5" />
+        <div className="w-full bg-warm-subtle/30">
+          <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-20 lg:px-10">
+            <SectionHeading
+              eyebrow="Why JobSathi"
+              title="Built for the Indian fresher job search specifically"
+              description="Not a global job board with an India filter bolted on."
+            />
+            <div className="mt-10 grid gap-6 sm:grid-cols-3">
+              {FOR_FRESHERS.map((item) => (
+                <div key={item.title} className="flex flex-col gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-lg bg-warm text-warm-foreground">
+                    <item.icon className="size-5" />
+                  </div>
+                  <h3 className="font-medium">{item.title}</h3>
+                  <p className="text-sm text-muted-foreground">{item.description}</p>
                 </div>
-                <h3 className="font-medium">{item.title}</h3>
-                <p className="text-sm text-muted-foreground">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        </div>
 
         {/* FAQ */}
         <section className="w-full max-w-3xl px-6 py-16 sm:py-20">
@@ -329,18 +388,29 @@ function SectionHeading({
   );
 }
 
+// Shared "browser window" chrome (traffic-light dots) wrapping either the
+// hand-built hero mockup or a real screenshot <img> — keeps both looking
+// like the same product framed the same way.
+function BrowserFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-2xl bg-card shadow-soft-lg ring-1 ring-foreground/5">
+      <div className="flex items-center gap-1.5 border-b border-border/60 px-4 py-3">
+        <span className="size-2.5 rounded-full bg-destructive/60" />
+        <span className="size-2.5 rounded-full bg-warm/60" />
+        <span className="size-2.5 rounded-full bg-success/60" />
+      </div>
+      {children}
+    </div>
+  );
+}
+
 // A static mockup of the real dashboard, built from the app's actual Card/
 // Badge/ProgressRing components (not a screenshot or stock image) — so it
 // stays visually honest and in sync with the real UI automatically.
 function HeroMockup() {
   return (
     <div className="relative mx-auto w-full max-w-md animate-fade-in [animation-delay:150ms]">
-      <div className="overflow-hidden rounded-2xl bg-card shadow-soft-lg ring-1 ring-foreground/5">
-        <div className="flex items-center gap-1.5 border-b border-border/60 px-4 py-3">
-          <span className="size-2.5 rounded-full bg-destructive/60" />
-          <span className="size-2.5 rounded-full bg-warm/60" />
-          <span className="size-2.5 rounded-full bg-success/60" />
-        </div>
+      <BrowserFrame>
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -384,7 +454,7 @@ function HeroMockup() {
             </div>
           </div>
         </div>
-      </div>
+      </BrowserFrame>
 
       <div className="absolute -bottom-4 -left-4 hidden rounded-xl bg-card px-3 py-2 shadow-soft-lg ring-1 ring-foreground/5 sm:flex sm:items-center sm:gap-2">
         <ShieldCheck className="size-4 text-success" />

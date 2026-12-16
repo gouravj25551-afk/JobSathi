@@ -7,7 +7,8 @@ import {
   supabaseNotConfiguredError,
 } from "@/lib/supabase/server";
 import { getMonthlyApplicationUsage } from "@/lib/application/quota";
-import { isDevSampleMode, getSampleJob } from "@/lib/dev/sample-data";
+import { getDisplayName } from "@/lib/profile/get-display-name";
+import { isDevSampleMode, SAMPLE_PROFILE, getSampleJob } from "@/lib/dev/sample-data";
 import { SampleDataBanner } from "@/components/dev/sample-banner";
 import { AppShell } from "@/components/app-shell";
 import { Logo } from "@/components/brand/logo";
@@ -39,6 +40,7 @@ export default async function JobDetailPage({
   let existingApplicationId: string | null = null;
   let usage: { used: number; limit: number } | null = null;
   let userEmail: string | undefined;
+  let userName: string | undefined;
 
   if (usingSampleData) {
     const sample = getSampleJob(id);
@@ -46,6 +48,7 @@ export default async function JobDetailPage({
     job = sample;
     match = sample.match;
     userEmail = "preview@jobsathi.dev";
+    userName = SAMPLE_PROFILE.fullName;
   } else if (configError) {
     return (
       <div className="mx-auto max-w-2xl px-6 py-16">
@@ -66,6 +69,7 @@ export default async function JobDetailPage({
     const claims = await getAuthClaims();
     if (claims) {
       userEmail = claims.email ?? undefined;
+      userName = await getDisplayName(supabase, claims.userId, claims.email);
       const { data: application } = await supabase
         .from("applications")
         .select("id")
@@ -211,7 +215,11 @@ export default async function JobDetailPage({
   );
 
   if (userEmail || usingSampleData) {
-    return <AppShell userEmail={userEmail}>{content}</AppShell>;
+    return (
+      <AppShell userEmail={userEmail} userName={userName}>
+        {content}
+      </AppShell>
+    );
   }
 
   return (

@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { getAuthClaims } from "@/lib/supabase/server";
+import { getAuthClaims, createClient } from "@/lib/supabase/server";
 import { getMonthlyApplicationUsage } from "@/lib/application/quota";
-import { createClient } from "@/lib/supabase/server";
-import { isDevSampleMode, SAMPLE_USAGE } from "@/lib/dev/sample-data";
+import { getDisplayName } from "@/lib/profile/get-display-name";
+import { isDevSampleMode, SAMPLE_USAGE, SAMPLE_PROFILE } from "@/lib/dev/sample-data";
 import { AppShell } from "@/components/app-shell";
 
 export default async function AppLayout({
@@ -13,12 +13,19 @@ export default async function AppLayout({
   const claims = await getAuthClaims();
   if (!claims && !isDevSampleMode) redirect("/login");
 
-  const usage = claims
-    ? await getMonthlyApplicationUsage(await createClient(), claims.userId)
-    : SAMPLE_USAGE;
+  let usage = SAMPLE_USAGE;
+  let userName: string = SAMPLE_PROFILE.fullName;
+
+  if (claims) {
+    const supabase = await createClient();
+    [usage, userName] = await Promise.all([
+      getMonthlyApplicationUsage(supabase, claims.userId),
+      getDisplayName(supabase, claims.userId, claims.email),
+    ]);
+  }
 
   return (
-    <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"} usage={usage}>
+    <AppShell userEmail={claims?.email ?? "preview@jobsathi.dev"} userName={userName} usage={usage}>
       {children}
     </AppShell>
   );

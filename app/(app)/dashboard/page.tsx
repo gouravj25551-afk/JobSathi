@@ -9,13 +9,13 @@ import {
   Circle,
 } from "lucide-react";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
-import { getMonthlyApplicationUsage } from "@/lib/application/quota";
 import {
   isDevSampleMode,
   SAMPLE_PROFILE,
-  SAMPLE_USAGE,
   SAMPLE_JOBS,
   SAMPLE_APPLICATIONS,
+  SAMPLE_APPLIED_COUNT,
+  SAMPLE_INTERVIEW_COUNT,
 } from "@/lib/dev/sample-data";
 import { SampleDataBanner } from "@/components/dev/sample-banner";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardAction } from "@/components/ui/card";
@@ -34,7 +34,6 @@ export default async function DashboardPage() {
   let displayName: string;
   let hasProfile: boolean;
   let hasResume: boolean;
-  let usage: { used: number; limit: number };
   let matchedCount = 0;
   let preparedCount = 0;
   let appliedCount = 0;
@@ -46,15 +45,10 @@ export default async function DashboardPage() {
     displayName = SAMPLE_PROFILE.fullName;
     hasProfile = true;
     hasResume = true;
-    usage = SAMPLE_USAGE;
     matchedCount = SAMPLE_JOBS.length;
     preparedCount = SAMPLE_APPLICATIONS.length;
-    appliedCount = SAMPLE_APPLICATIONS.filter((a) =>
-      ["applied", "interview", "offer", "rejected"].includes(a.status)
-    ).length;
-    interviewCount = SAMPLE_APPLICATIONS.filter((a) =>
-      ["interview", "offer"].includes(a.status)
-    ).length;
+    appliedCount = SAMPLE_APPLIED_COUNT;
+    interviewCount = SAMPLE_INTERVIEW_COUNT;
     topMatches = SAMPLE_JOBS.slice()
       .sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0))
       .slice(0, 3)
@@ -74,7 +68,7 @@ export default async function DashboardPage() {
     const authClaims = claims!;
     const supabase = await createClient();
 
-    const [{ data: profile }, { data: resume }, usageResult, { data: applications }] =
+    const [{ data: profile }, { data: resume }, { data: allApplications }, { data: recentApplications }] =
       await Promise.all([
         supabase.from("profiles").select("full_name").eq("id", authClaims.userId).single(),
         supabase
@@ -83,7 +77,13 @@ export default async function DashboardPage() {
           .eq("user_id", authClaims.userId)
           .eq("is_primary", true)
           .maybeSingle(),
-        getMonthlyApplicationUsage(supabase, authClaims.userId),
+        // Unlimited — used for the stat-card counts. Separate from the
+        // query below (capped to 4 for "recent activity") so "Applications
+        // prepared" doesn't silently max out at 4 once someone has more.
+        supabase
+          .from("applications")
+          .select("status, applied_at")
+          .eq("user_id", authClaims.userId),
         supabase
           .from("applications")
           .select("id, status, applied_at, jobs(title, company_name)")
@@ -95,13 +95,12 @@ export default async function DashboardPage() {
     displayName = profile?.full_name || authClaims.email;
     hasProfile = Boolean(profile?.full_name);
     hasResume = Boolean(resume);
-    usage = usageResult;
 
-    const apps = applications ?? [];
+    const apps = allApplications ?? [];
     preparedCount = apps.length;
     appliedCount = apps.filter((a) => a.applied_at).length;
     interviewCount = apps.filter((a) => a.status === "interview" || a.status === "offer").length;
-    recentActivity = apps.map((a) => {
+    recentActivity = (recentApplications ?? []).map((a) => {
       const job = a.jobs as unknown as { title: string; company_name: string } | null;
       return {
         id: a.id,
@@ -281,9 +280,6 @@ export default async function DashboardPage() {
             </Button>
           )}
         </div>
-        <p className="text-sm text-muted-foreground">
-          {usage.used} of {usage.limit} free prepared applications used this month.
-        </p>
       </div>
     </div>
   );

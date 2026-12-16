@@ -660,3 +660,81 @@ redesigned page plus `/jobs/[id]`, `/applications/[id]`, `/onboarding`
 and the dev-only `/design` style guide (not in the "before" set since
 none of these existed, or were worth screenshotting, pre-redesign).
 See the Screenshots section in `README.md` for a few side-by-side highlights.
+
+---
+
+## UI polish pass (post-redesign fixes)
+
+A follow-up pass fixing issues found after the initial redesign:
+
+1. **Sidebar wasn't actually full-height on long pages.** The `<aside>` had
+   `position: sticky` + a fixed `h-dvh`, which only ever occupies one
+   viewport's worth of space in real DOM coordinates — on a page taller
+   than the viewport (e.g. a long `/jobs` list), the sidebar's background
+   visibly ran out partway down instead of covering the whole page.
+   Fixed by letting `<aside>` itself have no fixed height (so it stretches
+   to match the row's real content height via the default flex
+   `align-items: stretch`), and moving `sticky top-0 h-dvh` onto an inner
+   wrapper that holds the actual nav content. Verified by padding a test
+   page to 7000px and confirming the sidebar background still covers it
+   end to end.
+2. **Avatar initial came from email, not name.** `UserMenu` only ever took
+   an email string. Added a `userName` prop threaded through `AppShell`
+   from every call site (dashboard/profile/resume via `(app)/layout.tsx`,
+   and jobs/job-detail/applications/application-detail individually, since
+   those aren't under that layout) via a new shared
+   `lib/profile/get-display-name.ts` helper (profile's `full_name`,
+   falling back to the email's local part). The initial and the menu's
+   name line now both derive from the real name.
+3. **Sample data didn't agree with itself.** The tracker's "applied this
+   week" (hardcoded `2`) and "interview rate" were computed independently
+   from the dashboard's "Applied"/"Interviews" stats, with no shared
+   source — they happened to not contradict each other only by luck.
+   Added `appliedDaysAgo` to each `SampleApplication` plus derived
+   `SAMPLE_APPLIED_COUNT`/`SAMPLE_INTERVIEW_COUNT`/
+   `SAMPLE_APPLIED_THIS_WEEK`/`SAMPLE_INTERVIEW_RATE` constants in
+   `lib/dev/sample-data.ts` that both pages now import instead of each
+   recomputing their own filter. `SAMPLE_USAGE`'s limit now imports the
+   real `FREE_APPLICATIONS_PER_MONTH` constant instead of a hardcoded `5`.
+   Found and fixed a real bug while in there: the dashboard's "Applications
+   prepared"/"Applied"/"Interviews" stats for *real* (non-sample) users
+   were computed from the same Supabase query used for "recent activity",
+   which is `.limit(4)` — meaning those stats silently capped at 4 for any
+   user with more than 4 applications. Now queried separately, unlimited.
+4. **Usage counter shown twice on the dashboard.** Removed the duplicate
+   "X of 5 free applications" line from the dashboard body — the sidebar
+   counter (added in the original redesign) already covers it.
+5. **Landing page**: bigger, more confident hero at 1280px (larger
+   heading, tighter two-column ratio so the headline has more visual
+   weight, a subtle radial teal gradient behind it), a new "See it in
+   action" section with two *real* screenshots (dashboard, job detail —
+   captured via Playwright with the dev-only "Preview data" banner
+   removed from the capture, saved to `public/screenshots/`) in the same
+   browser-chrome frame as the hero mockup, and alternating subtle section
+   background tints (`bg-muted/40`, `bg-accent/20`, `bg-warm-subtle/30`)
+   so the page reads as a sequence of distinct sections instead of one
+   long flat scroll. No fake numbers or testimonials added — the new
+   section's description is explicit that the screenshots are shown in
+   preview/sample-data mode.
+6. **Jobs page filters**: replaced the server-rendered `<form>` +
+   "Apply filters" button with `app/jobs/jobs-filters.tsx`, a client
+   component that debounces text input (350ms) and navigates immediately
+   on checkbox/dropdown change — filters now apply without an explicit
+   submit, while still living in the URL (shareable, back-button-safe).
+   Added a live result count and a "Clear filters" affordance that only
+   appears when a filter is active. Made the whole job card a click
+   target to the job detail page via a stretched `<Link>` (`absolute
+   inset-0`), with the external "Original posting" button lifted above it
+   (`relative z-10`) so it stays independently clickable. Along the way,
+   fixed a duplicate-`id` accessibility bug: the filter form renders
+   twice at once (desktop column + mobile `<details>` panel), so each
+   instance now takes an `idPrefix` prop instead of hardcoded ids.
+7. Full QA pass across every page at 375/768/1280px in both color
+   schemes (sampled broadly rather than exhaustively) — no further issues
+   found. Specifically checked whether the job detail page's sticky
+   "Prepare application" bar overlaps the last line of the description
+   when scrolled to the bottom (a real concern, not a screenshot
+   artifact) — confirmed via an actual scroll-to-bottom screenshot that
+   it doesn't, at both mobile and desktop widths.
+
+`docs/screenshots/after/` regenerated to reflect all of the above.
