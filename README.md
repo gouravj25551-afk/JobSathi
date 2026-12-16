@@ -38,3 +38,25 @@ JobSathi helps freshers and interns apply smarter, not just more:
 6. Application tracker
 7. Chrome extension (user clicks Submit)
 8. Privacy, usage limits, deploy
+
+## Screenshots
+
+A teal-and-amber design system, a dashboard with match-score rings, and a
+kanban tracker with a slide-over detail drawer — see `PROGRESS.md`'s
+"UI redesign" section for the full writeup, including what's inspired by
+myjobb.ai's layout vs. what's ours.
+
+| Landing | Dashboard |
+| --- | --- |
+| ![Landing page](docs/screenshots/after/landing-1280.png) | ![Dashboard](docs/screenshots/after/dashboard-1280.png) |
+
+| Jobs | Job detail |
+| --- | --- |
+| ![Jobs list](docs/screenshots/after/jobs-1280.png) | ![Job detail with match breakdown](docs/screenshots/after/job-detail-1280.png) |
+
+| Tracker | Prepare application |
+| --- | --- |
+| ![Tracker board](docs/screenshots/after/applications-1280.png) | ![Prepare application tabs](docs/screenshots/after/application-detail-1280.png) |
+
+More pages, both before and after the redesign, and at 375/768/1280px:
+`docs/screenshots/before/` and `docs/screenshots/after/`.

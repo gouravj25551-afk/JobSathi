@@ -468,3 +468,195 @@ was completely untouched.
    re-run the core flows (signup, resume upload, prepare an application,
    download the PDF) for real — this environment couldn't do that part
    for you.
+
+---
+
+## UI redesign
+
+A full visual redesign of every page, aimed at making JobSathi look and
+feel like a polished, modern Indian product — in the same general style
+family as myjobb.ai (clean, light, lots of white space, soft rounded
+cards, a teal accent, a clear dashboard) without copying its brand,
+copy, logo, illustrations or code.
+
+### Inspiration vs. what's ours
+
+**Taken as layout/feel inspiration only** (from browsing
+`https://www.myjobb.ai`'s public landing page): a fixed/sticky navbar; a
+big hero with dual CTAs and a product-preview visual; a sequential
+section flow (hero → how-it-works → feature/job-match preview → trust →
+FAQ → final CTA band → multi-column footer); generous whitespace and
+padding between sections; rounded, filled primary buttons with outlined
+secondaries; information-dense-but-scannable job-match cards (identity
+mark, title, tags, score).
+
+**Entirely JobSathi's own:**
+- Brand colors — a teal (`oklch(0.5 0.115 174)` light / `oklch(0.72
+  0.135 174)` dark) paired with a warm amber/saffron secondary
+  (`oklch(0.78 0.15 70)`), not myjobb's reported purple/blue.
+- The logo: an original speech-bubble + checkmark mark (a "companion
+  that checks the truth with you" — ties directly to the truth-check
+  feature), built as plain SVG, no borrowed iconography.
+- All copy, written fresh — no fake user counts, testimonials, or
+  company logos anywhere (we have none to show truthfully, so the
+  landing page simply doesn't claim any).
+- The hero's product mockup is built from the app's *real*
+  `Card`/`Badge`/`ProgressRing` components, not a screenshot or stock
+  image — it'll never drift out of sync with the real UI by accident.
+- The "What we never do" trust section and the Chrome-extension
+  fill-but-never-submit mechanic are JobSathi-specific, not present on
+  myjobb at all.
+
+### Design system (`app/globals.css`, `app/design/page.tsx`)
+
+- New OKLCH color tokens: `primary` (teal), `warm` (amber/saffron,
+  doubles as the "warning"/missing-skill color), `success`, and
+  `destructive`, each with a light-tint "-subtle" chip pair (e.g.
+  `success-subtle`/`success-subtle-foreground`) used for skill chips and
+  badges. Every text/background pair was checked against WCAG AA
+  (4.5:1 for text, with a small hand-written OKLCH→sRGB contrast script
+  rather than eyeballing) — borders are the one deliberate exception,
+  kept visually light since they're decorative and always paired with a
+  shadow/spacing cue, not the sole way a boundary is conveyed.
+- Font: Plus Jakarta Sans via `next/font/google`, replacing Geist Sans
+  (Geist Mono kept for the rare monospace need).
+  Base `--radius` bumped from `0.625rem` to `0.85rem` for a friendlier,
+  rounder feel — this flows through to every `rounded-*` utility because
+  the project's `@theme inline` block derives `--radius-lg`/`-xl`/etc.
+  from the single `--radius` variable.
+- A new `shadow-soft`/`shadow-soft-sm`/`shadow-soft-lg` token set,
+  applied globally to the base `Card` component so every card in the
+  app got the softer elevation look in one place.
+- Dark mode: full `.dark` token set (same structure, re-tuned
+  lightness/chroma), toggled via `components/brand/theme-toggle.tsx` — a
+  deliberately state-less toggle (both icons always render; Tailwind's
+  `dark:` variant shows/hides the right one) to avoid any hydration
+  mismatch between server and client.
+- `app/design/page.tsx`: a dev-only style guide (404s when
+  `NODE_ENV=production`) cataloguing every color, type scale, button/
+  badge/card/input state, the progress ring, skeletons, and the logo
+  mark at a few sizes.
+- Logo: `components/brand/logo.tsx` (`<Logo />` / `<LogoMark />`),
+  plus `app/icon.tsx`/`app/apple-icon.tsx` generating the favicon/
+  apple-touch-icon from the same mark via Next's built-in
+  `next/og` `ImageResponse` (no new image-processing dependency needed).
+
+### Dev-only sample data (`lib/dev/sample-data.ts`)
+
+`.env.local` has no Supabase project configured in this environment, so
+without this, every signed-in page (dashboard, profile, resume,
+tracker, prepare-application) would just redirect to `/login` or show a
+bare "not configured" message — impossible to actually look at. Added
+realistic fixture data (a resume, 6 jobs with a spread of match scores
+to exercise the ring's green/amber/red thresholds, 6 applications
+covering every tracker stage, one fully prepared application with a
+couple of truth-check flags) gated behind the exact same
+`!NEXT_PUBLIC_SUPABASE_URL` condition the codebase already used
+everywhere (`supabaseNotConfiguredError`/`getAuthClaims`), so production
+— where real env vars are always set — behaves byte-for-byte as before.
+Every page using it shows a small "Preview data" banner so it's never
+mistaken for a real account. This only exists to make the redesign
+visually verifiable in this environment; it's not a feature request.
+
+### Per-page changes
+
+- **App shell** (`components/app-shell.tsx`): desktop sidebar with
+  lucide icons, a usage-counter pill, and a user menu built from a
+  native `<details>`/`<summary>` (no extra JS, keyboard/screen-reader
+  accessible for free); a mobile bottom tab bar. Used by every
+  signed-in-feeling page; `/jobs` and `/jobs/[id]` fall back to the
+  original minimal public header when actually signed out, since
+  they're intentionally browsable without an account.
+- **Landing** (`app/page.tsx`): sticky navbar, hero with the
+  real-component mockup described above, 4-step "how it works", feature
+  cards, the trust section, a new "built for Indian freshers" section,
+  an FAQ accordion (native `<details>`, no JS), a final CTA band, and a
+  fuller footer.
+- **Auth** (`app/(auth)/layout.tsx`): split layout — form on one side,
+  a teal brand panel with the three value props on the other (hidden
+  below `lg`, where it would just push the form below the fold).
+- **Onboarding** (`app/onboarding/page.tsx`,
+  `components/onboarding/onboarding-wizard.tsx`): new 3-step wizard
+  (profile → resume → preferences) with a progress stepper. Steps 1-2
+  reuse the real `ProfileForm`/`UploadForm` components and their
+  existing server actions completely unchanged — just added an optional
+  `onSaved`/`onUploaded` callback prop to each so the wizard can advance
+  automatically on a successful save. `signUpAction`'s post-confirmation
+  redirect now points here instead of straight to `/dashboard`.
+  Step 3 (role / city / remote preference) — **role and remote have no
+  database column**, and adding one would be a schema change, out of
+  scope for a UI pass. They're kept client-side only (stashed in
+  `localStorage`, and forwarded as `/jobs?q=...&remote=...` starting
+  filters) rather than persisted. City already exists on the profile
+  and is collected in step 1.
+- **Dashboard**: greeting, a profile/resume completion ring, 4 stat
+  cards (jobs matched / applications prepared / applied / interviews),
+  a top-matches list with per-job match rings, recent activity, and
+  quick actions.
+- **Jobs + job detail**: job cards now show a company-initial avatar,
+  remote/fresher-friendly badges, and a match-score ring
+  (green/amber/red by score) instead of a plain bar. Filters moved into
+  their own panel — a static column on desktop, a native `<details>`
+  disclosure on mobile (no slide-over JS needed). `loading.tsx`
+  skeletons added for both routes. **Job detail gained a match-breakdown
+  section that didn't exist before** — a score ring, matching skills as
+  green chips, missing skills as amber chips, and the plain-English
+  reason — previously only the jobs list showed any score at all. The
+  prepare-application button is now sticky at the bottom of the
+  viewport.
+- **Prepare application**: split into Resume / Cover letter / Screening
+  answers tabs instead of one long scrolling page. Truth-check flags
+  keep the existing whole-bullet/whole-answer highlighting (a documented
+  Phase 5 tradeoff — an LLM is more reliable flagging a whole line than
+  an exact substring) but now surface a banner with the total flagged
+  count plus an inline explanation under each flagged field. Added
+  copy-to-clipboard buttons on the cover letter and each screening
+  answer.
+- **Tracker**: kanban columns show a colored stage dot + count; the
+  whole card opens a slide-over drawer (stage selector + notes + a link
+  to the full application) instead of cramming a textarea into every
+  card. Drag-and-drop gets a scale/opacity transition and a highlighted
+  drop target. On mobile the board becomes a horizontal tab bar (one
+  stage at a time), since native HTML5 drag-and-drop doesn't work on
+  touch anyway — moving a card on mobile happens via the drawer's stage
+  selector instead.
+- **Profile / resume / privacy**: profile form reorganized into
+  Basic details / Education / Links cards; the danger zone is now a
+  visually distinct destructive-tinted card. Privacy page's sections
+  each got an icon and their own card. No copy or logic changes to
+  either.
+
+### What's left to polish
+
+- The `loading.tsx` skeleton for `/jobs`, `/jobs/[id]`, `/applications`
+  etc. renders without the `AppShell` sidebar/bottom-nav (since
+  `AppShell` is a plain component each page wraps itself with, not a
+  Next.js layout file) — there's a one-frame layout shift from
+  skeleton-without-shell to real-content-with-shell. Fixing this
+  properly would mean restructuring these routes under a shared
+  `layout.tsx`, which felt like a bigger structural change than this
+  pass should make.
+- The onboarding wizard's progress stepper doesn't pre-fill from
+  existing data (e.g. a user who already has a resume still starts at
+  step 1) — acceptable for a first pass since "Skip for now" makes this
+  a two-click problem, but a nicer version would detect what's already
+  done and jump ahead.
+- No automated Playwright/visual-regression tests were added — every
+  page was checked manually (via a throwaway local screenshot script,
+  not committed) at 375/768/1280px, in both color schemes, but nothing
+  enforces this going forward.
+- Real Supabase + Gemini credentials would surface things this
+  environment couldn't: actual loading latency/skeleton timing, real
+  resume PDFs of varying quality, and the live Chrome extension against
+  these restyled pages (the extension's own UI wasn't touched — out of
+  scope, it's a separate Manifest V3 popup, not part of this Next.js
+  app).
+
+### Screenshots
+
+Before: `docs/screenshots/before/` — 10 routes × 3 widths (375/768/1280px).
+After: `docs/screenshots/after/` — 14 routes × 3 widths, covering every
+redesigned page plus `/jobs/[id]`, `/applications/[id]`, `/onboarding`
+and the dev-only `/design` style guide (not in the "before" set since
+none of these existed, or were worth screenshotting, pre-redesign).
+See the Screenshots section in `README.md` for a few side-by-side highlights.
