@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Copy, Check, TriangleAlert } from "lucide-react";
 import { saveApplicationAction, markAsAppliedAction } from "./actions";
 import { isTextFlagged } from "@/lib/application/highlight";
 import type { StructuredResume } from "@/lib/resume/schema";
@@ -13,15 +13,42 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-const FLAGGED_CLASS = "bg-yellow-100 dark:bg-yellow-900/40";
+const FLAGGED_CLASS = "border-warm bg-warm-subtle/60 focus-visible:ring-warm/30";
 
 function FlaggedNote() {
   return (
-    <p className="mt-1 text-xs text-yellow-700 dark:text-yellow-500">
-      This may not be supported by your resume — check it before applying.
+    <p className="mt-1 flex items-center gap-1 text-xs text-warm-subtle-foreground">
+      <TriangleAlert className="size-3" /> May not be supported by your resume — check before applying.
     </p>
   );
 }
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Copy to clipboard"
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      {copied ? <Check className="text-success" /> : <Copy />}
+    </Button>
+  );
+}
+
+const TABS = ["resume", "cover-letter", "screening"] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABELS: Record<Tab, string> = {
+  resume: "Resume",
+  "cover-letter": "Cover letter",
+  screening: "Screening answers",
+};
 
 export function ApplicationForm({
   applicationId,
@@ -30,6 +57,7 @@ export function ApplicationForm({
   initialScreeningAnswers,
   truthCheck,
   initialStatus,
+  readOnly = false,
 }: {
   applicationId: string;
   initialResume: StructuredResume;
@@ -37,7 +65,9 @@ export function ApplicationForm({
   initialScreeningAnswers: ScreeningAnswers;
   truthCheck: TruthCheckResult;
   initialStatus: ApplicationStatus;
+  readOnly?: boolean;
 }) {
+  const [tab, setTab] = useState<Tab>("resume");
   const [resume, setResume] = useState(initialResume);
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   const [screeningAnswers, setScreeningAnswers] = useState(initialScreeningAnswers);
@@ -45,6 +75,11 @@ export function ApplicationForm({
   const [isPending, startTransition] = useTransition();
   const [isMarkingApplied, startMarkingApplied] = useTransition();
   const [result, setResult] = useState<{ error?: string; success?: boolean }>({});
+
+  const flagCount =
+    truthCheck.flaggedResumeBullets.length +
+    truthCheck.flaggedCoverLetterPhrases.length +
+    truthCheck.flaggedScreeningPhrases.length;
 
   function handleSave() {
     startTransition(async () => {
@@ -68,160 +103,212 @@ export function ApplicationForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-medium">Tailored resume</h2>
+      {flagCount > 0 && (
+        <Alert className="border-warm/30 bg-warm-subtle/50">
+          <TriangleAlert className="text-warm-subtle-foreground" />
+          <AlertDescription className="text-warm-subtle-foreground">
+            {flagCount} {flagCount === 1 ? "line" : "lines"} highlighted below may not be fully
+            supported by your original resume — a truth check compares every AI-written line
+            against what you actually uploaded. Edit or remove anything that doesn&apos;t sound
+            like you before applying.
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {resume.projects.map((project, pIndex) => (
-          <div key={pIndex} className="flex flex-col gap-2 border-t pt-4 first:border-t-0 first:pt-0">
-            <p className="text-sm font-medium">
-              {project.name}
-              {project.tech.length > 0 && (
-                <span className="font-normal text-muted-foreground"> — {project.tech.join(", ")}</span>
-              )}
-            </p>
-            {project.bullets.map((bullet, bIndex) => {
-              const flagged = isTextFlagged(bullet, truthCheck.flaggedResumeBullets);
-              return (
-                <div key={bIndex} className="flex items-center gap-2">
-                  <Input
-                    value={bullet}
-                    className={flagged ? FLAGGED_CLASS : undefined}
-                    onChange={(e) => {
-                      const nextProjects = [...resume.projects];
-                      const nextBullets = [...project.bullets];
-                      nextBullets[bIndex] = e.target.value;
-                      nextProjects[pIndex] = { ...project, bullets: nextBullets };
-                      setResume({ ...resume, projects: nextProjects });
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Remove bullet"
-                    onClick={() => {
-                      const nextProjects = [...resume.projects];
-                      nextProjects[pIndex] = {
-                        ...project,
-                        bullets: project.bullets.filter((_, i) => i !== bIndex),
-                      };
-                      setResume({ ...resume, projects: nextProjects });
-                    }}
-                  >
-                    <Trash2 className="text-destructive" />
-                  </Button>
-                </div>
-              );
-            })}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-fit"
-              onClick={() => {
-                const nextProjects = [...resume.projects];
-                nextProjects[pIndex] = { ...project, bullets: [...project.bullets, ""] };
-                setResume({ ...resume, projects: nextProjects });
-              }}
-            >
-              <Plus /> Add bullet
-            </Button>
-          </div>
+      <div className="flex gap-1 rounded-lg bg-muted p-1">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              tab === t ? "bg-card text-foreground shadow-soft-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {TAB_LABELS[t]}
+          </button>
         ))}
+      </div>
 
-        {resume.experience.map((exp, eIndex) => (
-          <div key={eIndex} className="flex flex-col gap-2 border-t pt-4">
-            <p className="text-sm font-medium">
-              {exp.role}
-              {exp.organization && (
-                <span className="font-normal text-muted-foreground"> — {exp.organization}</span>
+      {tab === "resume" && (
+        <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-soft">
+          {resume.projects.map((project, pIndex) => (
+            <div key={pIndex} className="flex flex-col gap-2 border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
+              <p className="text-sm font-medium">
+                {project.name}
+                {project.tech.length > 0 && (
+                  <span className="font-normal text-muted-foreground"> — {project.tech.join(", ")}</span>
+                )}
+              </p>
+              {project.bullets.map((bullet, bIndex) => {
+                const flagged = isTextFlagged(bullet, truthCheck.flaggedResumeBullets);
+                return (
+                  <div key={bIndex} className="flex items-center gap-2">
+                    <Input
+                      value={bullet}
+                      disabled={readOnly}
+                      className={flagged ? FLAGGED_CLASS : undefined}
+                      onChange={(e) => {
+                        const nextProjects = [...resume.projects];
+                        const nextBullets = [...project.bullets];
+                        nextBullets[bIndex] = e.target.value;
+                        nextProjects[pIndex] = { ...project, bullets: nextBullets };
+                        setResume({ ...resume, projects: nextProjects });
+                      }}
+                    />
+                    {!readOnly && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Remove bullet"
+                        onClick={() => {
+                          const nextProjects = [...resume.projects];
+                          nextProjects[pIndex] = {
+                            ...project,
+                            bullets: project.bullets.filter((_, i) => i !== bIndex),
+                          };
+                          setResume({ ...resume, projects: nextProjects });
+                        }}
+                      >
+                        <Trash2 className="text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+              {truthCheck.flaggedResumeBullets.some((f) =>
+                project.bullets.some((b) => isTextFlagged(b, [f]))
+              ) && <FlaggedNote />}
+              {!readOnly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => {
+                    const nextProjects = [...resume.projects];
+                    nextProjects[pIndex] = { ...project, bullets: [...project.bullets, ""] };
+                    setResume({ ...resume, projects: nextProjects });
+                  }}
+                >
+                  <Plus /> Add bullet
+                </Button>
               )}
-            </p>
-            {exp.bullets.map((bullet, bIndex) => {
-              const flagged = isTextFlagged(bullet, truthCheck.flaggedResumeBullets);
-              return (
-                <div key={bIndex} className="flex items-center gap-2">
-                  <Input
-                    value={bullet}
-                    className={flagged ? FLAGGED_CLASS : undefined}
-                    onChange={(e) => {
-                      const nextExperience = [...resume.experience];
-                      const nextBullets = [...exp.bullets];
-                      nextBullets[bIndex] = e.target.value;
-                      nextExperience[eIndex] = { ...exp, bullets: nextBullets };
-                      setResume({ ...resume, experience: nextExperience });
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Remove bullet"
-                    onClick={() => {
-                      const nextExperience = [...resume.experience];
-                      nextExperience[eIndex] = {
-                        ...exp,
-                        bullets: exp.bullets.filter((_, i) => i !== bIndex),
-                      };
-                      setResume({ ...resume, experience: nextExperience });
-                    }}
-                  >
-                    <Trash2 className="text-destructive" />
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-
-        {truthCheck.flaggedResumeBullets.length > 0 && <FlaggedNote />}
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
-        <Label htmlFor="coverLetter">Cover letter</Label>
-        <textarea
-          id="coverLetter"
-          className={`min-h-48 w-full rounded-md border bg-transparent px-3 py-2 text-sm ${
-            coverLetterFlagged ? FLAGGED_CLASS : ""
-          }`}
-          value={coverLetter}
-          onChange={(e) => setCoverLetter(e.target.value)}
-        />
-        {coverLetterFlagged && <FlaggedNote />}
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-medium">Screening answers</h2>
-        {(
-          [
-            ["whyThisCompany", "Why this company?"],
-            ["noticePeriod", "Notice period"],
-            ["expectedSalary", "Expected salary"],
-            ["relocation", "Open to relocation?"],
-          ] as const
-        ).map(([key, label]) => {
-          const flagged = isTextFlagged(
-            screeningAnswers[key],
-            truthCheck.flaggedScreeningPhrases
-          );
-          return (
-            <div key={key} className="flex flex-col gap-2">
-              <Label htmlFor={key}>{label}</Label>
-              <textarea
-                id={key}
-                className={`min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm ${
-                  flagged ? FLAGGED_CLASS : ""
-                }`}
-                value={screeningAnswers[key]}
-                onChange={(e) =>
-                  setScreeningAnswers({ ...screeningAnswers, [key]: e.target.value })
-                }
-              />
-              {flagged && <FlaggedNote />}
             </div>
-          );
-        })}
-      </section>
+          ))}
+
+          {resume.experience.map((exp, eIndex) => (
+            <div key={eIndex} className="flex flex-col gap-2 border-t border-border/60 pt-4">
+              <p className="text-sm font-medium">
+                {exp.role}
+                {exp.organization && (
+                  <span className="font-normal text-muted-foreground"> — {exp.organization}</span>
+                )}
+              </p>
+              {exp.bullets.map((bullet, bIndex) => {
+                const flagged = isTextFlagged(bullet, truthCheck.flaggedResumeBullets);
+                return (
+                  <div key={bIndex} className="flex items-center gap-2">
+                    <Input
+                      value={bullet}
+                      disabled={readOnly}
+                      className={flagged ? FLAGGED_CLASS : undefined}
+                      onChange={(e) => {
+                        const nextExperience = [...resume.experience];
+                        const nextBullets = [...exp.bullets];
+                        nextBullets[bIndex] = e.target.value;
+                        nextExperience[eIndex] = { ...exp, bullets: nextBullets };
+                        setResume({ ...resume, experience: nextExperience });
+                      }}
+                    />
+                    {!readOnly && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Remove bullet"
+                        onClick={() => {
+                          const nextExperience = [...resume.experience];
+                          nextExperience[eIndex] = {
+                            ...exp,
+                            bullets: exp.bullets.filter((_, i) => i !== bIndex),
+                          };
+                          setResume({ ...resume, experience: nextExperience });
+                        }}
+                      >
+                        <Trash2 className="text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+
+          <Button
+            type="button"
+            variant="outline"
+            nativeButton={false}
+            render={<a href={`/api/applications/${applicationId}/pdf`} />}
+            className="w-fit"
+          >
+            Download tailored resume (PDF)
+          </Button>
+        </section>
+      )}
+
+      {tab === "cover-letter" && (
+        <section className="flex flex-col gap-3 rounded-xl bg-card p-5 shadow-soft">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="coverLetter">Cover letter</Label>
+            <CopyButton text={coverLetter} />
+          </div>
+          <textarea
+            id="coverLetter"
+            disabled={readOnly}
+            className={`min-h-48 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-3 ${
+              coverLetterFlagged ? FLAGGED_CLASS : "border-input focus-visible:ring-ring/50"
+            }`}
+            value={coverLetter}
+            onChange={(e) => setCoverLetter(e.target.value)}
+          />
+          {coverLetterFlagged && <FlaggedNote />}
+        </section>
+      )}
+
+      {tab === "screening" && (
+        <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-soft">
+          {(
+            [
+              ["whyThisCompany", "Why this company?"],
+              ["noticePeriod", "Notice period"],
+              ["expectedSalary", "Expected salary"],
+              ["relocation", "Open to relocation?"],
+            ] as const
+          ).map(([key, label]) => {
+            const flagged = isTextFlagged(screeningAnswers[key], truthCheck.flaggedScreeningPhrases);
+            return (
+              <div key={key} className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor={key}>{label}</Label>
+                  <CopyButton text={screeningAnswers[key]} />
+                </div>
+                <textarea
+                  id={key}
+                  disabled={readOnly}
+                  className={`min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-3 ${
+                    flagged ? FLAGGED_CLASS : "border-input focus-visible:ring-ring/50"
+                  }`}
+                  value={screeningAnswers[key]}
+                  onChange={(e) => setScreeningAnswers({ ...screeningAnswers, [key]: e.target.value })}
+                />
+                {flagged && <FlaggedNote />}
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {result.error && (
         <Alert variant="destructive">
@@ -235,15 +322,8 @@ export function ApplicationForm({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={handleSave} disabled={isPending}>
+        <Button onClick={handleSave} disabled={isPending || readOnly} title={readOnly ? "Preview mode — sign up to save edits" : undefined}>
           {isPending ? "Saving…" : "Save changes"}
-        </Button>
-        <Button
-          variant="outline"
-          nativeButton={false}
-          render={<a href={`/api/applications/${applicationId}/pdf`} />}
-        >
-          Download tailored resume (PDF)
         </Button>
         {status === "applied" ? (
           <span className="text-sm text-muted-foreground">
@@ -257,7 +337,8 @@ export function ApplicationForm({
           <Button
             variant="outline"
             onClick={handleMarkAsApplied}
-            disabled={isMarkingApplied}
+            disabled={isMarkingApplied || readOnly}
+            title={readOnly ? "Preview mode — sign up to track applications" : undefined}
           >
             {isMarkingApplied ? "Marking…" : "Mark as applied"}
           </Button>
