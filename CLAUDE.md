@@ -194,3 +194,13 @@ After finishing a phase:
   punctuation like "c++" or "node.js". Any future free-text keyword
   matching should use `containsSkillKeyword`-style boundary checks, not
   plain `.includes()`.
+- **New Supabase projects don't auto-grant table access to the API roles.**
+  RLS policies alone aren't enough: every migration that creates a table must
+  also `grant` access to `authenticated` / `anon` / `service_role` as needed
+  (see `0007_grants.sql`), or queries fail with "permission denied for table".
+- **PDF text extraction uses `unpdf`, not `pdf-parse`.** `pdf-parse` passes in
+  Vitest but crashes once Next.js bundles it (missing `pdf.worker.mjs`). Test
+  anything that uses PDF libraries in the running app, not only in unit tests.
+- **Supabase email templates can't be edited without custom SMTP**, so
+  `/auth/confirm` must keep supporting the default emails' `?code=` links as
+  well as `?token_hash=`.

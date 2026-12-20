@@ -798,3 +798,33 @@ was being silently saved as "nothing flagged."
   up from 45).
 
 ### Next: Step 2 (Claude connector), per the user's plan — not started yet.
+
+## Step 1 finished: live database and first real end-to-end test (2026-12-20)
+
+### What was fixed
+
+- `0007_grants.sql`: this Supabase project doesn't give its API roles access
+  to new tables automatically, so every query failed with "permission
+  denied". Each role now gets only what it needs.
+- Resume upload crashed in the real app ("fake worker failed") although its
+  unit test passed. Replaced `pdf-parse` with `unpdf`.
+- `/auth/confirm` now accepts the `?code=` links in Supabase's default emails,
+  as well as `?token_hash=` links from custom templates.
+- `lib/safe-next.ts`: login and confirmation links can no longer redirect to
+  another website.
+- Job sync prints the real database error instead of `[object Object]`.
+
+### Tested for real
+
+- Live privacy test with two temporary users: neither could read or change
+  the other's data or files. Both users were deleted afterwards.
+- `npm run sync-jobs`: 25 companies, 1,892 jobs, 60 fresher-friendly.
+- In the browser: confirmation link, onboarding, resume upload, dashboard and
+  jobs page, with a temporary user (also deleted).
+
+### Not tested yet
+
+- A real signup email arriving in an inbox, and the `?code=` link from it
+  (covered by unit tests only).
+- Preparing an application (needs working AI), the extension, and anything on
+  Cloudflare itself.

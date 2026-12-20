@@ -15,6 +15,15 @@ export type SyncResult = {
   jobsClosed: number;
 };
 
+// Supabase returns database errors as plain objects, not Error instances,
+// so String(error) would only print "[object Object]".
+function describeError(error: unknown): string {
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return String(error.message);
+  }
+  return String(error);
+}
+
 function fetchCompanyJobs(company: Company): Promise<NormalizedJob[]> {
   switch (company.source) {
     case "greenhouse":
@@ -98,7 +107,7 @@ export async function syncAllJobs(): Promise<SyncResult> {
     } catch (error) {
       result.companiesFailed.push({
         slug: company.slug,
-        error: error instanceof Error ? error.message : String(error),
+        error: describeError(error),
       });
     }
   }

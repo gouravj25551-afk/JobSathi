@@ -9,7 +9,7 @@ export default async function LoginPage({
 
   const initialError =
     params.error === "confirmation_failed"
-      ? "That confirmation link is invalid or has expired. Please try again."
+      ? "We couldn't log you in from that link. Your email may already be confirmed, so try logging in below. If you were resetting your password, request a new link."
       : undefined;
 
   return (

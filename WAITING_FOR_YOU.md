@@ -4,51 +4,23 @@ Things only you can do, organized by phase. Nothing here blocks the build —
 I keep working and use mock/local fallbacks where needed (see "Decisions I
 made for you" at the bottom of each phase).
 
-## Right now: run migrations 0001-0006 (do this first)
+## Right now (updated 2026-12-20)
 
-Your `.env.local` already has working Supabase keys, but **no tables, no
-`resumes` storage bucket, and no RLS policies exist yet** — none of the
-migration files below have been run against your project. Until you do
-this, every page that touches the database (dashboard, resume, jobs,
-tracker) will show errors instead of real empty states. This is simple
-copy-paste work in the Supabase dashboard — no SQL knowledge needed, you're
-just pasting files I already wrote.
+**Done on the live Supabase project:** migrations `0001`-`0007`, the private
+`resumes` bucket, a privacy test with two temporary users (since deleted),
+1,892 real jobs, and the localhost login URLs.
 
-1. Go to https://supabase.com/dashboard and open your JobSathi project.
-2. Click **SQL Editor** in the left sidebar → **New query**.
-3. Open `supabase/migrations/0001_init.sql` in this repo, copy the **whole
-   file**, paste it into the SQL editor, click **Run**. You should see
-   "Success. No rows returned."
-4. Repeat step 3 for each of these files, **in this exact order** (each one
-   builds on the last, so order matters):
-   - `supabase/migrations/0002_jobs.sql`
-   - `supabase/migrations/0003_job_matches.sql`
-   - `supabase/migrations/0004_applications.sql`
-   - `supabase/migrations/0005_rate_limits.sql`
-   - `supabase/migrations/0006_truth_check_status.sql`
-5. Check it worked, two ways:
-   - In the dashboard: **Table Editor** (left sidebar) should now list
-     `profiles`, `resumes`, `jobs`, `job_matches`, `applications`,
-     `ai_rate_limits`. **Storage** should show a `resumes` bucket marked
-     **Private**.
-   - Or just tell me you've run them — I'll verify for real using the keys
-     already in `.env.local` (confirm every table and the bucket exist,
-     and that Row Level Security is actually on), rather than you having to
-     take my word for it.
+**Still needs you:**
 
-Once this is confirmed, tell me and I'll run `npm run sync-jobs` myself to
-pull in real jobs from Greenhouse/Lever/Ashby (you don't need to run this
-one — it just needs the service role key + `JOB_SYNC_SECRET`, which are
-already in your `.env.local`).
-
-**Separately, about the Gemini key**: it's set in `.env.local`, but Google
-is returning a 403 ("free tier not available for this key's project") —
-so AI calls (resume structuring, match scoring, prepare-application) will
-fail with a friendly error until that's sorted out, or until Step 2's
-Claude connector ships (which doesn't need this key at all for the free
-plan). This isn't blocking anything in Step 1: resume upload now works
-without any AI, and a failed/unavailable truth check is clearly labeled
-"not checked" instead of silently looking like a pass.
+1. **An email sender (SMTP) before launch.** Supabase's built-in sender is
+   only for testing: it has a very low limit, and Supabase no longer lets you
+   edit email templates without your own SMTP. So skip "3b" below for now.
+   The default emails work with our code, but the link must be opened in the
+   same browser that signed up. Custom templates remove that restriction.
+2. **The Gemini key** still returns 403 ("free tier not available for this
+   project"). It isn't needed for the free plan (users connect their own
+   Claude). Until it is fixed or switched off, `/jobs` loads slowly for users
+   with a resume, because it waits for failing AI calls.
 
 ## Quick-start checklist (do these in order)
 
@@ -56,7 +28,7 @@ without any AI, and a failed/unavailable truth check is clearly labeled
    `.env.local` (Phase 2, step 1-2 below).
 2. Turn on email auth + point the email templates at `/auth/confirm`
    (Phase 2, steps 3-3b).
-3. Run migrations `0001` through `0005` in the Supabase SQL Editor, in
+3. Run migrations `0001` through `0007` in the Supabase SQL Editor, in
    order (one per phase — 2, 3, 4, 5, 8 below each link theirs).
 4. Get a Gemini API key, paste into `.env.local` (optional — mock mode
    works without it).

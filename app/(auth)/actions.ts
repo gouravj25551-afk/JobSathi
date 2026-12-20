@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient, supabaseNotConfiguredError } from "@/lib/supabase/server";
 import { friendlyAuthError } from "@/lib/supabase/auth-errors";
+import { safeNextPath } from "@/lib/safe-next";
 
 export type ActionState = { error?: string; message?: string };
 
@@ -62,8 +63,7 @@ export async function logInAction(
 
   if (error) return { error: friendlyAuthError(error) };
 
-  const next = String(formData.get("next") ?? "/dashboard");
-  redirect(next.startsWith("/") ? next : "/dashboard");
+  redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
 
 export async function logOutAction() {
