@@ -26,15 +26,32 @@ clicks Submit), and tracks applications.
    free-tier. See `WAITING_FOR_YOU.md` Phase 8 for why).
 6. The user's data is private: users can delete their account and all their
    data.
+7. **Free plan AI runs on the user's own connected Claude**, via a remote
+   MCP server the user adds as a custom connector (OAuth'd to their
+   JobSathi account, every tool acting as that user under RLS — never the
+   service role key for a user request). Never use the operator's own
+   Claude/Anthropic login, or anyone else's, as the app's backend, and
+   never ask for or store Claude credentials. The **paid plan** (the
+   website doing AI work itself, via an official pay-per-use API key) is
+   built but switched off by default behind a per-user setting until a
+   payment system exists — see `WAITING_FOR_YOU.md`'s launch-readiness
+   phase for the current state of both.
 
 ## Tech stack
 
 - Next.js (App Router, TypeScript), Tailwind CSS, shadcn/ui for components.
 - Supabase: auth (email login), Postgres database, storage for resume PDFs.
   Row Level Security so each user only sees their own data.
-- AI: Gemini API via a single file `lib/ai.ts`. Model name comes from an env
-  variable (default `gemini-2.5-flash-lite`) so the provider/model can change
-  later. Always ask the model for JSON and validate it with zod.
+- AI: two paths now.
+  - **Free (default)**: the user's own Claude, connected as a remote MCP
+    server (Cloudflare Worker, OAuth'd per user) — their Claude does the
+    writing/structuring, JobSathi's server just validates (zod) and saves
+    with RLS. No API cost to us.
+  - **Paid (built, off by default)**: Gemini API via `lib/ai.ts`. Model
+    name comes from an env variable (default `gemini-2.5-flash-lite`) so
+    the provider/model can change later. Always ask the model for JSON and
+    validate it with zod. Gated behind a per-user plan flag only an admin
+    can set (no self-serve upgrade yet, no payment gateway).
 - Chrome extension: Manifest V3, in `/extension`.
 
 ## Build phases

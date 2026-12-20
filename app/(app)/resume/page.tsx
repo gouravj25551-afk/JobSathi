@@ -30,8 +30,9 @@ export default async function ResumePage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">My resume</h1>
           <p className="mt-1 text-muted-foreground">
-            Upload a PDF and we&apos;ll turn it into an editable, structured
-            resume — this is what every tailored application is built from.
+            Upload a PDF — we save it and its text right away. Fill in the
+            structured version below yourself (or connect your own Claude,
+            coming soon) so it&apos;s ready for every tailored application.
           </p>
         </div>
 

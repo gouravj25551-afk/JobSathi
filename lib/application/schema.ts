@@ -36,3 +36,18 @@ export const EMPTY_TRUTH_CHECK: TruthCheckResult = {
   flaggedCoverLetterPhrases: [],
   flaggedScreeningPhrases: [],
 };
+
+// Whether the truth check actually ran for a given application — kept
+// separate from TruthCheckResult's contents so "it ran and found nothing"
+// (passed) can never be confused with "it didn't run at all" (not_checked).
+// See supabase/migrations/0006_truth_check_status.sql.
+export const TRUTH_CHECK_STATUSES = ["passed", "flagged", "not_checked"] as const;
+export type TruthCheckStatus = (typeof TRUTH_CHECK_STATUSES)[number];
+
+export function deriveTruthCheckStatus(result: TruthCheckResult): TruthCheckStatus {
+  const hasFlags =
+    result.flaggedResumeBullets.length > 0 ||
+    result.flaggedCoverLetterPhrases.length > 0 ||
+    result.flaggedScreeningPhrases.length > 0;
+  return hasFlags ? "flagged" : "passed";
+}

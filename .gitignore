@@ -43,3 +43,7 @@ coverage/
 
 # Local-only dev scratch (screenshot scripts etc.)
 .scratch-*.js
+
+# Reference screenshots of other sites studied for design inspiration —
+# for local study only, never committed (not our assets to distribute).
+/docs/reference/

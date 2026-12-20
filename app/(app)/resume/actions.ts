@@ -3,17 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
 import { extractTextFromPdf } from "@/lib/resume/extract-text";
-import { structureResumeFromText } from "@/lib/ai";
 import {
   StructuredResumeSchema,
   type StructuredResume,
 } from "@/lib/resume/schema";
-import { checkAndRecordRateLimit } from "@/lib/rate-limit";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export type UploadActionState = { error?: string; success?: boolean };
 
+// Deliberately does NOT call any AI here. JobSathi's free plan does the
+// resume-structuring work through the user's own connected Claude (the MCP
+// "save structured resume" tool), not our server — so this just saves the
+// PDF and its extracted text, and the structured fields stay empty until
+// either the user fills them in by hand below, or (once connected) their
+// Claude saves a structured version for them. Never fabricate/mock
+// structured data here — a real user must never see invented resume
+// content presented as if it came from their own file.
 export async function uploadResumeAction(
   _prev: UploadActionState,
   formData: FormData
@@ -63,32 +69,22 @@ export async function uploadResumeAction(
     };
   }
 
-  const rateLimit = await checkAndRecordRateLimit(claims.userId, "resume-structure");
-  if (!rateLimit.allowed) return { error: rateLimit.error };
-
-  let structured: StructuredResume;
-  try {
-    structured = await structureResumeFromText(rawText);
-  } catch (error) {
-    console.error("uploadResumeAction (ai):", error);
-    return {
-      error:
-        "The AI couldn't structure your resume right now. Your file was saved — please try again in a moment.",
-    };
-  }
-
   const { data: existing } = await supabase
     .from("resumes")
-    .select("id")
+    .select("id, structured_json")
     .eq("user_id", claims.userId)
     .eq("is_primary", true)
     .maybeSingle();
 
+  // Re-uploading keeps whatever structured data already exists (your own
+  // edits, or something your connected Claude saved) — only the file and
+  // its raw text are replaced. A brand new resume starts with empty
+  // structured fields for you to fill in below.
   const row = {
     user_id: claims.userId,
     file_path: filePath,
     raw_text: rawText,
-    structured_json: structured,
+    structured_json: existing?.structured_json ?? null,
     is_primary: true,
   };
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { createClient, getAuthClaims } from "@/lib/supabase/server";
 import { getDisplayName } from "@/lib/profile/get-display-name";
-import { EMPTY_TRUTH_CHECK } from "@/lib/application/schema";
+import { EMPTY_TRUTH_CHECK, type TruthCheckStatus } from "@/lib/application/schema";
 import { isDevSampleMode, SAMPLE_PROFILE, SAMPLE_APPLICATION_DETAIL } from "@/lib/dev/sample-data";
 import { SampleDataBanner } from "@/components/dev/sample-banner";
 import { AppShell } from "@/components/app-shell";
@@ -26,6 +26,7 @@ export default async function ApplicationPage({
   let coverLetter: string;
   let screeningAnswers;
   let truthCheck;
+  let truthCheckStatus: TruthCheckStatus;
   let initialStatus;
   let userName: string = SAMPLE_PROFILE.fullName;
 
@@ -36,6 +37,7 @@ export default async function ApplicationPage({
     coverLetter = sample.content.coverLetter;
     screeningAnswers = sample.content.screeningAnswers;
     truthCheck = sample.truthCheck;
+    truthCheckStatus = sample.truthCheckStatus;
     initialStatus = sample.status;
   } else {
     const supabase = await createClient();
@@ -43,7 +45,7 @@ export default async function ApplicationPage({
     const { data: application } = await supabase
       .from("applications")
       .select(
-        "id, job_id, tailored_resume, cover_letter, screening_answers, truth_check, status"
+        "id, job_id, tailored_resume, cover_letter, screening_answers, truth_check, truth_check_status, status"
       )
       .eq("id", id)
       .eq("user_id", claims!.userId)
@@ -63,6 +65,7 @@ export default async function ApplicationPage({
     coverLetter = application.cover_letter;
     screeningAnswers = application.screening_answers;
     truthCheck = application.truth_check ?? EMPTY_TRUTH_CHECK;
+    truthCheckStatus = application.truth_check_status ?? "not_checked";
     initialStatus = application.status;
   }
 
@@ -85,6 +88,7 @@ export default async function ApplicationPage({
           initialCoverLetter={coverLetter}
           initialScreeningAnswers={screeningAnswers}
           truthCheck={truthCheck}
+          truthCheckStatus={truthCheckStatus}
           initialStatus={initialStatus}
           readOnly={Boolean(sample)}
         />

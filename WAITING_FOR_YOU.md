@@ -4,6 +4,52 @@ Things only you can do, organized by phase. Nothing here blocks the build —
 I keep working and use mock/local fallbacks where needed (see "Decisions I
 made for you" at the bottom of each phase).
 
+## Right now: run migrations 0001-0006 (do this first)
+
+Your `.env.local` already has working Supabase keys, but **no tables, no
+`resumes` storage bucket, and no RLS policies exist yet** — none of the
+migration files below have been run against your project. Until you do
+this, every page that touches the database (dashboard, resume, jobs,
+tracker) will show errors instead of real empty states. This is simple
+copy-paste work in the Supabase dashboard — no SQL knowledge needed, you're
+just pasting files I already wrote.
+
+1. Go to https://supabase.com/dashboard and open your JobSathi project.
+2. Click **SQL Editor** in the left sidebar → **New query**.
+3. Open `supabase/migrations/0001_init.sql` in this repo, copy the **whole
+   file**, paste it into the SQL editor, click **Run**. You should see
+   "Success. No rows returned."
+4. Repeat step 3 for each of these files, **in this exact order** (each one
+   builds on the last, so order matters):
+   - `supabase/migrations/0002_jobs.sql`
+   - `supabase/migrations/0003_job_matches.sql`
+   - `supabase/migrations/0004_applications.sql`
+   - `supabase/migrations/0005_rate_limits.sql`
+   - `supabase/migrations/0006_truth_check_status.sql`
+5. Check it worked, two ways:
+   - In the dashboard: **Table Editor** (left sidebar) should now list
+     `profiles`, `resumes`, `jobs`, `job_matches`, `applications`,
+     `ai_rate_limits`. **Storage** should show a `resumes` bucket marked
+     **Private**.
+   - Or just tell me you've run them — I'll verify for real using the keys
+     already in `.env.local` (confirm every table and the bucket exist,
+     and that Row Level Security is actually on), rather than you having to
+     take my word for it.
+
+Once this is confirmed, tell me and I'll run `npm run sync-jobs` myself to
+pull in real jobs from Greenhouse/Lever/Ashby (you don't need to run this
+one — it just needs the service role key + `JOB_SYNC_SECRET`, which are
+already in your `.env.local`).
+
+**Separately, about the Gemini key**: it's set in `.env.local`, but Google
+is returning a 403 ("free tier not available for this key's project") —
+so AI calls (resume structuring, match scoring, prepare-application) will
+fail with a friendly error until that's sorted out, or until Step 2's
+Claude connector ships (which doesn't need this key at all for the free
+plan). This isn't blocking anything in Step 1: resume upload now works
+without any AI, and a failed/unavailable truth check is clearly labeled
+"not checked" instead of silently looking like a pass.
+
 ## Quick-start checklist (do these in order)
 
 1. Create a Supabase project, get your URL + anon key, paste into
@@ -467,3 +513,59 @@ it needs your real deployed domain to be useful.
   banner — not mentioned in CLAUDE.md's Phase 8 scope, and legal copy
   beyond "here's what we store and why" (which the Privacy page already
   covers) isn't something I should be drafting unprompted.
+
+---
+
+## Phase 9: Launch readiness, Step 1 — base fixes
+
+### 1. Run the new migration
+
+Supabase dashboard → **SQL Editor** → paste
+`supabase/migrations/0006_truth_check_status.sql` → **Run**. Adds a
+`truth_check_status` column (`'passed' | 'flagged' | 'not_checked'`) to
+`applications` — see the migrations walkthrough at the top of this file if
+you haven't run 0001-0005 yet either.
+
+### Nothing else needed
+
+No new keys for this step.
+
+### Decisions I made for you
+
+- **The free plan's AI direction changed**: instead of JobSathi calling
+  Gemini on your behalf for every user (which costs you money and was
+  failing anyway — see the 403 note at the top of this file), the free
+  plan will have users connect their own Claude via a remote MCP server
+  (Step 2, not built yet). Resume upload no longer calls any AI at all —
+  it saves the PDF and its extracted text immediately, and you fill in
+  the structured fields yourself (or wait for Step 2's connector). This
+  also means `uploadResumeAction` doesn't need the "resume-structure"
+  rate limit anymore — removed that call, though the rate-limit route
+  name stays defined in `lib/rate-limit.ts` since Step 2's MCP tools will
+  likely want their own limit.
+- **`isAiMocked` now also checks `NODE_ENV !== "production"`.** Before,
+  it only checked whether `GEMINI_API_KEY` was set — meaning if a real
+  deployed site ever ended up without a configured key (expired, billing
+  issue, whatever), every AI feature would have silently started
+  returning realistic-looking *fake* match scores, cover letters, etc. to
+  real users, with no visual difference from the real thing. Now, a
+  missing key in production makes these functions throw instead, which
+  every caller already catches and turns into a plain "couldn't do this
+  right now" message — never invented content presented as real.
+- **The truth-check bug you flagged is fixed**: `prepareApplicationAction`
+  now records an explicit `truth_check_status` — `'passed'` (ran, nothing
+  flagged), `'flagged'` (ran, found something), or `'not_checked'` (the
+  AI call itself failed, so the check never ran). The application page
+  shows a distinct, prominent warning for `'not_checked'` — "The truth
+  check didn't run... nothing has been verified" — instead of the old
+  behavior, which silently saved a failed check as if it had passed with
+  zero flags. Since Gemini is currently returning 403 for your key, every
+  *new* prepare-application attempt will hit this path and show
+  `not_checked` until that's resolved or Step 2 ships — this is the
+  honest, hard-rule-compliant behavior, not a bug.
+- I did **not** attempt to make `prepareApplicationAction` itself work
+  without AI (e.g. by copying the resume as-is with a blank cover letter)
+  — you didn't ask for that in Step 1, and it's naturally superseded by
+  Step 2's Claude-connector tools doing this work instead. Right now,
+  preparing an application will show a friendly error until either your
+  Gemini key works or Step 2 ships.

@@ -14,12 +14,20 @@ import {
 
 const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 
-// True whenever there's no real Gemini key configured. Every exported
-// function below checks this and falls back to realistic mock data instead
-// of calling the API, so the rest of the app can be built and tested without
-// a key. Set GEMINI_API_KEY in .env.local to switch to the real model —
-// no code changes needed.
-export const isAiMocked = !process.env.GEMINI_API_KEY;
+// True whenever there's no real Gemini key configured, for *local
+// development only*. Every exported function below checks this and falls
+// back to realistic mock data instead of calling the API, so the rest of
+// the app can be built and tested without a key. Set GEMINI_API_KEY in
+// .env.local to switch to the real model — no code changes needed.
+//
+// Gated on NODE_ENV !== "production" on top of the missing key: a real user
+// must never see invented resume/match/application content presented as if
+// it were real, even if production somehow ends up without a configured
+// key (e.g. billing issue, key revoked). In that case these functions throw
+// instead, and callers already show a plain "try again" error — no
+// fabricated data reaches the page.
+export const isAiMocked =
+  !process.env.GEMINI_API_KEY && process.env.NODE_ENV !== "production";
 
 function getModel(systemInstruction: string) {
   const apiKey = process.env.GEMINI_API_KEY;

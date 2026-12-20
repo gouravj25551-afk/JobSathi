@@ -1,6 +1,6 @@
 import type { StructuredResume } from "@/lib/resume/schema";
 import type { MatchResult } from "@/lib/match/schema";
-import type { ApplicationContent, TruthCheckResult } from "@/lib/application/schema";
+import type { ApplicationContent, TruthCheckResult, TruthCheckStatus } from "@/lib/application/schema";
 import type { ApplicationStatus } from "@/lib/application/status";
 import { FREE_APPLICATIONS_PER_MONTH } from "@/lib/application/quota";
 import type { JobRow } from "@/app/jobs/job-card";
@@ -389,5 +389,6 @@ export const SAMPLE_APPLICATION_DETAIL = {
     status: "offer" as ApplicationStatus,
     content: SAMPLE_APPLICATION_CONTENT,
     truthCheck: SAMPLE_TRUTH_CHECK,
+    truthCheckStatus: "flagged" as TruthCheckStatus,
   },
 };

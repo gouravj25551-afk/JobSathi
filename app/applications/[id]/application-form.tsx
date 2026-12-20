@@ -6,7 +6,7 @@ import { Plus, Trash2, Copy, Check, TriangleAlert } from "lucide-react";
 import { saveApplicationAction, markAsAppliedAction } from "./actions";
 import { isTextFlagged } from "@/lib/application/highlight";
 import type { StructuredResume } from "@/lib/resume/schema";
-import type { ScreeningAnswers, TruthCheckResult } from "@/lib/application/schema";
+import type { ScreeningAnswers, TruthCheckResult, TruthCheckStatus } from "@/lib/application/schema";
 import type { ApplicationStatus } from "@/lib/application/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +56,7 @@ export function ApplicationForm({
   initialCoverLetter,
   initialScreeningAnswers,
   truthCheck,
+  truthCheckStatus,
   initialStatus,
   readOnly = false,
 }: {
@@ -64,6 +65,7 @@ export function ApplicationForm({
   initialCoverLetter: string;
   initialScreeningAnswers: ScreeningAnswers;
   truthCheck: TruthCheckResult;
+  truthCheckStatus: TruthCheckStatus;
   initialStatus: ApplicationStatus;
   readOnly?: boolean;
 }) {
@@ -103,7 +105,17 @@ export function ApplicationForm({
 
   return (
     <div className="flex flex-col gap-6">
-      {flagCount > 0 && (
+      {truthCheckStatus === "not_checked" && (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>
+            <strong>The truth check didn&apos;t run</strong> for this application (the AI was
+            unavailable) — nothing below has been verified against your resume. Read every
+            line yourself before applying, especially the cover letter and any numbers.
+          </AlertDescription>
+        </Alert>
+      )}
+      {truthCheckStatus === "flagged" && flagCount > 0 && (
         <Alert className="border-warm/30 bg-warm-subtle/50">
           <TriangleAlert className="text-warm-subtle-foreground" />
           <AlertDescription className="text-warm-subtle-foreground">
@@ -111,6 +123,14 @@ export function ApplicationForm({
             supported by your original resume — a truth check compares every AI-written line
             against what you actually uploaded. Edit or remove anything that doesn&apos;t sound
             like you before applying.
+          </AlertDescription>
+        </Alert>
+      )}
+      {truthCheckStatus === "passed" && (
+        <Alert className="border-success/30 bg-success-subtle/50">
+          <Check className="text-success-subtle-foreground" />
+          <AlertDescription className="text-success-subtle-foreground">
+            Truth-checked — every line matched what&apos;s on your real resume.
           </AlertDescription>
         </Alert>
       )}

@@ -43,8 +43,8 @@ export function UploadForm({
       {state.success && (
         <Alert>
           <AlertDescription>
-            Resume uploaded and structured below — check it over and fix
-            anything the AI got wrong.
+            Resume saved. Fill in the structured version below yourself for
+            now — connecting your own Claude to auto-fill it is coming soon.
           </AlertDescription>
         </Alert>
       )}

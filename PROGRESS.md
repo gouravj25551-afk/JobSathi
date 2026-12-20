@@ -738,3 +738,63 @@ A follow-up pass fixing issues found after the initial redesign:
    it doesn't, at both mobile and desktop widths.
 
 `docs/screenshots/after/` regenerated to reflect all of the above.
+
+---
+
+## Launch readiness — Step 1: base fixes
+
+Working from the product decision to launch the **free** plan first (users
+connect their own Claude via MCP — Step 2) and keep the **paid** plan
+(JobSathi's own Gemini-backed AI) built but switched off until there's a
+payment system. Known state going in: Supabase keys worked but no
+migrations had been run, Gemini was returning 403 (free tier unavailable
+for that key's project), there was no deployment, and a failed truth check
+was being silently saved as "nothing flagged."
+
+### What changed
+
+- **`supabase/migrations/0006_truth_check_status.sql`**: adds
+  `applications.truth_check_status` (`'passed' | 'flagged' | 'not_checked'`).
+- **Fixed the truth-check bug**: `prepareApplicationAction` now derives and
+  saves this status explicitly (`lib/application/schema.ts`'s new
+  `deriveTruthCheckStatus`, tested in `schema.test.ts`). When the AI call
+  itself fails, status is `'not_checked'` — never silently treated as a
+  pass. `app/applications/[id]/application-form.tsx` shows a distinct,
+  prominent destructive-styled warning for `not_checked` ("The truth check
+  didn't run... nothing has been verified"), separate from the existing
+  "N lines flagged" banner for `flagged`, and a new small reassuring note
+  for `passed`.
+- **Resume upload no longer calls any AI.** `uploadResumeAction` saves the
+  PDF and its extracted text immediately and always succeeds (given a
+  valid PDF) regardless of Gemini's state — structured fields stay empty
+  (or keep whatever was there before, on re-upload) until the user fills
+  them in by hand on `/resume`, or Step 2's Claude connector does it for
+  them. This matches the new product direction: the free plan's AI work
+  happens in the user's own Claude, not on our server.
+- **Closed a "mock data in production" loophole**: `lib/ai.ts`'s
+  `isAiMocked` now also requires `NODE_ENV !== "production"`. Before, it
+  only checked for a missing `GEMINI_API_KEY` — so a production deploy
+  that somehow ended up without a configured key would have silently
+  started returning realistic-looking fake match scores / cover letters /
+  structured resumes to real users, indistinguishable from the real thing.
+  Now a missing key in production makes these functions throw, and every
+  caller already turns that into a plain "couldn't do this right now"
+  message instead.
+- Added `lib/application/schema.test.ts` covering `deriveTruthCheckStatus`.
+
+### What's mocked / not yet verified for real
+
+- **Migrations 0001-0006 haven't been run against the live Supabase
+  project yet** — see the new "Right now" section at the top of
+  `WAITING_FOR_YOU.md` for the exact walkthrough. Once confirmed, I'll
+  verify tables/bucket/RLS myself (I have the keys already) and run
+  `npm run sync-jobs` to pull in real jobs.
+- Gemini still returns 403 for the configured key — resume structuring,
+  match scoring, and prepare-application will show a friendly "couldn't do
+  this right now" error until that's resolved or Step 2's Claude connector
+  ships. This is expected, not a bug: the alternative (silently mocking)
+  is exactly what Step 1 was asked to remove.
+- `npm run build`, `npm run lint`, and `npm test` all pass (49 tests now,
+  up from 45).
+
+### Next: Step 2 (Claude connector), per the user's plan — not started yet.

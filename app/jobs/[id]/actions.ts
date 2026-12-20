@@ -9,6 +9,7 @@ import {
 import { prepareApplication, runTruthCheck } from "@/lib/ai";
 import { stripHtmlToText } from "@/lib/ats/clean-html";
 import { EMPTY_STRUCTURED_RESUME } from "@/lib/resume/schema";
+import { EMPTY_TRUTH_CHECK, deriveTruthCheckStatus } from "@/lib/application/schema";
 import { getMonthlyApplicationUsage } from "@/lib/application/quota";
 import { checkAndRecordRateLimit } from "@/lib/rate-limit";
 
@@ -80,18 +81,20 @@ export async function prepareApplicationAction(
     return { error: "Couldn't prepare your application right now. Please try again." };
   }
 
+  // Hard rule: every AI-written application goes through a truth check. If
+  // the check itself can't run (AI unavailable, rate limited, etc.) we must
+  // NOT save that as "nothing flagged" — a silent pass looks identical to a
+  // real one. Record 'not_checked' instead, so the UI can show an explicit
+  // warning rather than a false all-clear.
   let truthCheck;
+  let truthCheckStatus: "passed" | "flagged" | "not_checked";
   try {
     truthCheck = await runTruthCheck(content, sourceResume);
+    truthCheckStatus = deriveTruthCheckStatus(truthCheck);
   } catch (error) {
     console.error("prepareApplicationAction (truth check):", error);
-    // Fail safe: show the content unflagged rather than blocking the user
-    // entirely — they can still review everything manually.
-    truthCheck = {
-      flaggedResumeBullets: [],
-      flaggedCoverLetterPhrases: [],
-      flaggedScreeningPhrases: [],
-    };
+    truthCheck = EMPTY_TRUTH_CHECK;
+    truthCheckStatus = "not_checked";
   }
 
   const { data: application, error: dbError } = await supabase
@@ -105,6 +108,7 @@ export async function prepareApplicationAction(
         cover_letter: content.coverLetter,
         screening_answers: content.screeningAnswers,
         truth_check: truthCheck,
+        truth_check_status: truthCheckStatus,
       },
       { onConflict: "user_id,job_id" }
     )
